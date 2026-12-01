@@ -10,7 +10,8 @@
     "db:check": "node scripts/check-migrations.mjs",
     "db:push": "supabase db push",
     "db:types": "supabase gen types typescript --linked --schema public > src/types/database.ts",
-    "users:test": "node scripts/create-test-users.mjs"
+    "users:test": "node scripts/create-test-users.mjs",
+    "docs:webhooks": "node scripts/gen-webhooks-doc.mts"
   },
   "dependencies": {
     "@base-ui/react": "^1.9.0",

@@ -1,5 +1,5 @@
 import "server-only";
-import { isDemoMode } from "@/lib/demo/store";
+import { demoId, isDemoMode, mutateDemo } from "@/lib/demo/store";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 /** Clés des automatisations (table automations.key). */
@@ -36,10 +36,38 @@ export function webhookEnvName(key: AutomationKey) {
 export async function triggerAutomation(
   key: AutomationKey,
   payload: Record<string, unknown>,
-  opts: { companyId: string; source?: "app" | "cron" | "manuel"; entity?: { type: string; id: string } },
+  opts: {
+    companyId: string;
+    source?: "app" | "cron" | "manuel";
+    entity?: { type: string; id: string };
+    /** Test manuel : s'exécute même si l'automatisation est désactivée. */
+    force?: boolean;
+  },
 ): Promise<TriggerResult> {
   if (isDemoMode) {
-    return { status: "skipped", reason: "Mode démo : aucun webhook appelé." };
+    // Mode démo : aucun appel réseau, mais l'exécution est journalisée (simulée).
+    return mutateDemo((ds) => {
+      const a = ds.automations.find((x) => x.key === key);
+      if (!a) return { status: "skipped", reason: "Automatisation inconnue." } as TriggerResult;
+      if (!a.is_active && !opts.force) return { status: "skipped", reason: "Automatisation désactivée." } as TriggerResult;
+      const now = new Date().toISOString();
+      ds.automationLogs.unshift({
+        id: demoId(),
+        automation_id: a.id,
+        status: "success",
+        source: opts.source ?? "app",
+        entity_type: opts.entity?.type ?? null,
+        entity_id: opts.entity?.id ?? null,
+        payload: { event: key, sent_at: now, company_id: opts.companyId, data: payload },
+        response: { simulated: true, message: "Mode démo : webhook non appelé" },
+        http_status: 200,
+        duration_ms: 0,
+        error: null,
+        created_at: now,
+      });
+      Object.assign(a, { last_run_at: now, last_status: "success", run_count: a.run_count + 1 });
+      return { status: "success", httpStatus: 200 } as TriggerResult;
+    });
   }
 
   const db = createAdminClient();
@@ -51,7 +79,7 @@ export async function triggerAutomation(
     .maybeSingle();
 
   if (!automation) return { status: "skipped", reason: "Automatisation inconnue." };
-  if (!automation.is_active) return { status: "skipped", reason: "Automatisation désactivée." };
+  if (!automation.is_active && !opts.force) return { status: "skipped", reason: "Automatisation désactivée." };
 
   const url = automation.webhook_url || process.env[webhookEnvName(key)];
   const body = { event: key, sent_at: new Date().toISOString(), company_id: opts.companyId, data: payload };

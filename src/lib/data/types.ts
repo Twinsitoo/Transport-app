@@ -369,6 +369,37 @@ export type Quote = {
   created_at: string;
 };
 
+export type AutomationRow = {
+  id: string;
+  key: string;
+  name: string;
+  description: string;
+  trigger_label: string;
+  category: string;
+  webhook_url: string | null;
+  is_active: boolean;
+  config: Record<string, unknown>;
+  last_run_at: string | null;
+  last_status: "success" | "error" | null;
+  run_count: number;
+  error_count: number;
+};
+
+export type AutomationLog = {
+  id: string;
+  automation_id: string;
+  status: "success" | "error";
+  source: string;
+  entity_type: string | null;
+  entity_id: string | null;
+  payload: Record<string, unknown> | null;
+  response: unknown;
+  http_status: number | null;
+  duration_ms: number | null;
+  error: string | null;
+  created_at: string;
+};
+
 export type ActivityItem = {
   id: string;
   type: string;

@@ -6,6 +6,7 @@
  * Volumes : 1 entreprise, 8 clients, 5 fournisseurs, 3 chauffeurs, 3 porteurs,
  * 20 missions, 25 véhicules (15 en stock, 10 vendus), 12 mois de factures.
  */
+import { AUTOMATION_CATALOG } from "../automations/catalog";
 import type { PricingRule } from "../pricing";
 import type {
   ActivityItem,
@@ -18,6 +19,8 @@ import type {
   Payment,
   Quote,
   QuoteLine,
+  AutomationLog,
+  AutomationRow,
   VehiclePhoto,
   RequestStatus,
   TransportRequest,
@@ -41,6 +44,8 @@ export type DemoDataset = {
   payments: Payment[];
   quotes: Quote[];
   quoteLines: QuoteLine[];
+  automations: AutomationRow[];
+  automationLogs: AutomationLog[];
   documents: DocumentRow[];
   profiles: Profile[];
   clients: Client[];
@@ -812,5 +817,63 @@ export function buildDemoDataset(today: Date): DemoDataset {
       });
     });
 
-  return { company, pricingRules, requests, absences, vehiclePhotos: [], documents: [], invoiceLines, payments, quotes, quoteLines, profiles, clients, suppliers, drivers, trucks, missions, missionVehicles, vehicles, vehicleCosts, invoices, activity };
+  // --- Automatisations et journal (déterministe, sans tirage aléatoire) -------
+  const INACTIVE = new Set(["document_ocr", "weekly_report"]);
+  const automations: AutomationRow[] = AUTOMATION_CATALOG.map((c, i) => ({
+    id: uid(22, i + 1),
+    key: c.key,
+    name: c.name,
+    description: c.description,
+    trigger_label: c.trigger,
+    category: c.category,
+    webhook_url: null,
+    is_active: !INACTIVE.has(c.key),
+    config:
+      c.key === "quote_reminder" ? { days: [3, 7] }
+      : c.key === "invoice_reminder" ? { days: [7, 15, 30] }
+      : c.key === "document_expiring" ? { days: [30, 7] }
+      : c.key === "stock_dormant" ? { days: 60 }
+      : {},
+    last_run_at: null,
+    last_status: null,
+    run_count: 0,
+    error_count: 0,
+  }));
+  const automationLogs: AutomationLog[] = [];
+  const RUNS: Record<string, number> = {
+    quote_created: 9, quote_reminder: 6, mission_confirmed: 14, mission_status_changed: 38, mission_delivered: 21,
+    invoice_reminder: 8, document_expiring: 5, stock_dormant: 4, vehicle_for_sale: 7,
+  };
+  automations.forEach((a, ai) => {
+    const runs = RUNS[a.key] ?? 0;
+    for (let k = 0; k < runs; k++) {
+      // Réparties sur 14 jours, la plus récente en premier
+      const minutesAgo = Math.round(((k + 1) * 14 * 24 * 60) / (runs + 1)) + ai * 7;
+      const error = (a.key === "mission_confirmed" && (k === 0 || k === 5)) || (a.key === "invoice_reminder" && k === 2);
+      const created = new Date(today.getTime() - minutesAgo * 60_000).toISOString();
+      automationLogs.push({
+        id: uid(23, automationLogs.length + 1),
+        automation_id: a.id,
+        status: error ? "error" : "success",
+        source: AUTOMATION_CATALOG[ai].scheduled ? "cron" : "app",
+        entity_type: a.key.startsWith("mission") ? "mission" : a.key.startsWith("invoice") ? "invoice" : a.key.startsWith("quote") ? "quote" : null,
+        entity_id: null,
+        payload: { event: a.key, data: AUTOMATION_CATALOG[ai].example },
+        response: error ? { message: a.key === "mission_confirmed" ? "SMS : numéro du destinataire invalide" : "Timeout du serveur SMTP" } : { ok: true },
+        http_status: error ? (a.key === "mission_confirmed" ? 422 : 504) : 200,
+        duration_ms: 180 + ((k * 137 + ai * 61) % 900),
+        error: error ? (a.key === "mission_confirmed" ? "HTTP 422" : "HTTP 504") : null,
+        created_at: created,
+      });
+    }
+    const mine = automationLogs.filter((l) => l.automation_id === a.id);
+    if (mine.length) {
+      a.last_run_at = mine[0].created_at;
+      a.last_status = mine[0].status;
+      a.run_count = mine.length;
+      a.error_count = mine.filter((l) => l.status === "error").length;
+    }
+  });
+
+  return { automations, automationLogs, company, pricingRules, requests, absences, vehiclePhotos: [], documents: [], invoiceLines, payments, quotes, quoteLines, profiles, clients, suppliers, drivers, trucks, missions, missionVehicles, vehicles, vehicleCosts, invoices, activity };
 }

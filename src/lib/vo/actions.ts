@@ -200,6 +200,26 @@ export async function addVehicleDocument(
   if (!doc.label.trim()) return { ok: false, error: "Indiquez un nom de document." };
   if (isDemoMode && doc.file_path.length > 3_000_000) return { ok: false, error: "Fichier trop lourd pour le mode démo." };
   await insertDocument(vehicleId, doc, user.companyId, user.id);
+
+  // Lecture IA : carte grise ou facture d'achat → pré-remplissage de la fiche (retour n8n)
+  if (doc.doc_type === "carte_grise" || doc.doc_type === "facture_achat") {
+    let fileUrl: string | null = null;
+    if (!isDemoMode) {
+      const { data } = await createAdminClient().storage.from("documents").createSignedUrl(doc.file_path, 3600);
+      fileUrl = data?.signedUrl ?? null;
+    }
+    await triggerAutomation(
+      "document_ocr",
+      {
+        vehicle_id: vehicleId,
+        doc_type: doc.doc_type,
+        mime_type: doc.mime_type,
+        file_url: fileUrl,
+        callback_url: `${process.env.NEXT_PUBLIC_APP_URL ?? ""}/api/webhooks/n8n/document_ocr`,
+      },
+      { companyId: user.companyId, entity: { type: "vehicle", id: vehicleId } },
+    );
+  }
   refresh();
   return { ok: true };
 }

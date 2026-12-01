@@ -53,7 +53,7 @@ npm run users:test   # crée les comptes de test (après création du compte adm
 | 4 | Transport / convoyage | ✅ (PV chauffeur au module 9) |
 | 5 | Véhicules d'occasion | ✅ |
 | 6 | Facturation | ✅ |
-| 7 | Automatisations | ⏳ |
+| 7 | Automatisations | ✅ |
 | 8 | Paramètres | ⏳ |
 | 9 | Vue mobile chauffeur | ⏳ |
 
@@ -123,6 +123,323 @@ npm run users:test   # crée les comptes de test (après création du compte adm
 - **Rôles** : l'exploitant gère les factures transport, le commercial VO les ventes de véhicules.
 - **Facture électronique** : les PDF ne sont pas encore au format Factur-X ; l'émission via une
   plateforme agréée (obligatoire pour les PME en septembre 2027) reste à brancher.
+
+## Automatisations
+
+- **Page** `/automatisations` (administrateur) : activation de chaque automatisation, URL du webhook,
+  réglages (jours de relance, seuil), envoi d'un test, exemple de données et journal des exécutions.
+- **Helper** `triggerAutomation(key, payload)` (`src/lib/automations/trigger.ts`) : vérifie que
+  l'automatisation est active, appelle le webhook n8n, journalise le résultat. Une erreur n'interrompt
+  jamais l'action métier.
+- **Tâche quotidienne** `/api/cron` (Vercel Cron, 6 h UTC) : factures échues → « en retard » et relances
+  J+7/15/30, relances de devis J+3/7, devis périmés, échéances J-30/J-7, stock dormant, rapport du lundi.
+  Idempotente : une relance au plus par document et par jour, envois groupés une fois par jour.
+  Bouton « Exécuter maintenant » dans la page.
+- **Lecture IA** : l'ajout d'une carte grise ou d'une facture d'achat sur un véhicule déclenche
+  `document_ocr` ; le retour de n8n complète uniquement les champs encore vides.
+- Documentation régénérable : `npm run docs:webhooks`.
+
+## Webhooks n8n
+
+<!-- webhooks:start -->
+
+Chaque automatisation appelle en `POST` l'URL n8n définie dans la page Automatisations
+ou, à défaut, dans la variable d'environnement indiquée. En-têtes envoyés :
+`Content-Type: application/json` et `X-Webhook-Secret: <N8N_WEBHOOK_SECRET>`.
+
+Enveloppe commune :
+
+```json
+{ "event": "<clé>", "sent_at": "2026-12-01T08:00:00.000Z", "company_id": "uuid", "data": { … } }
+```
+
+Retours de n8n : `POST /api/webhooks/n8n/<clé>` avec l'en-tête `X-Webhook-Secret`
+(corps : l'objet de retour seul, ou `{ "data": { … } }`). Chaque appel et chaque retour
+est inscrit au journal `automation_logs`.
+
+| # | Clé | Automatisation | Déclencheur | Variable d'environnement |
+|---|-----|----------------|-------------|--------------------------|
+| 1 | `quote_created` | Envoi du devis (Transport) | Nouvelle demande de devis (formulaire public ou saisie) et envoi d'un devis | `N8N_WEBHOOK_QUOTE_CREATED` |
+| 2 | `quote_reminder` | Relance des devis (Transport) | Devis non signé à J+3 et J+7 — tâche quotidienne | `N8N_WEBHOOK_QUOTE_REMINDER` |
+| 3 | `mission_confirmed` | Feuille de route chauffeur (Transport) | Mission confirmée | `N8N_WEBHOOK_MISSION_CONFIRMED` |
+| 4 | `mission_status_changed` | Suivi client (Transport) | Changement de statut d'une mission | `N8N_WEBHOOK_MISSION_STATUS_CHANGED` |
+| 5 | `mission_delivered` | Facturation automatique (Facturation) | Facture émise | `N8N_WEBHOOK_MISSION_DELIVERED` |
+| 6 | `invoice_reminder` | Relance des impayés (Facturation) | Facture impayée à J+7, J+15 et J+30 après l'échéance — tâche quotidienne | `N8N_WEBHOOK_INVOICE_REMINDER` |
+| 7 | `document_expiring` | Alertes documents (Flotte & chauffeurs) | Échéance à J-30 et J-7 — tâche quotidienne | `N8N_WEBHOOK_DOCUMENT_EXPIRING` |
+| 8 | `stock_dormant` | Stock dormant (Véhicules d'occasion) | Véhicule en stock depuis plus de 60 jours — tâche quotidienne | `N8N_WEBHOOK_STOCK_DORMANT` |
+| 9 | `vehicle_for_sale` | Annonce IA (Véhicules d'occasion) | Véhicule passé « En vente » | `N8N_WEBHOOK_VEHICLE_FOR_SALE` |
+| 10 | `weekly_report` | Rapport hebdomadaire (Pilotage) | Chaque lundi matin — tâche quotidienne | `N8N_WEBHOOK_WEEKLY_REPORT` |
+| 11 | `document_ocr` | Lecture IA des documents (Véhicules d'occasion) | Carte grise ou facture d'achat ajoutée à un véhicule | `N8N_WEBHOOK_DOCUMENT_OCR` |
+
+#### `quote_created` — Envoi du devis
+
+Génère le devis PDF et l'envoie par email au client.
+
+Champ `data` envoyé :
+
+```json
+{
+  "request_id": "uuid",
+  "quote_id": "uuid",
+  "number": "D-2026-0004",
+  "contact_name": "Bastien Morel",
+  "contact_email": "client@example.com",
+  "pickup": "Place Bellecour 69002 Lyon",
+  "delivery": "Place de la Comédie 34000 Montpellier",
+  "price_ht": 355,
+  "price_ttc": 426,
+  "pdf_url": "https://…/api/pdf/devis/<id>"
+}
+```
+
+Retour attendu sur `/api/webhooks/n8n/quote_created` :
+
+```json
+{
+  "quote_id": "uuid",
+  "sent": true
+}
+```
+
+#### `quote_reminder` — Relance des devis
+
+Relance les devis envoyés restés sans réponse.
+
+Champ `data` envoyé :
+
+```json
+{
+  "quote_id": "uuid",
+  "number": "D-2026-0004",
+  "client": {
+    "display_name": "…",
+    "email": "…"
+  },
+  "days_since_sent": 3,
+  "reminder": 1,
+  "total_ttc": 426,
+  "pdf_url": "…"
+}
+```
+
+#### `mission_confirmed` — Feuille de route chauffeur
+
+Envoie la feuille de route au chauffeur par SMS ou WhatsApp.
+
+Champ `data` envoyé :
+
+```json
+{
+  "mission_id": "uuid",
+  "number": 124,
+  "pickup": "…",
+  "delivery": "…",
+  "planned_pickup_at": "2026-12-08T08:00:00Z",
+  "driver": {
+    "full_name": "Karim Benali",
+    "phone": "06…"
+  },
+  "client": {
+    "display_name": "…",
+    "phone": "…"
+  },
+  "tracking_url": "https://…/suivi/<token>"
+}
+```
+
+#### `mission_status_changed` — Suivi client
+
+Informe le client à chaque étape de sa mission (email / SMS).
+
+Champ `data` envoyé :
+
+```json
+{
+  "mission_id": "uuid",
+  "number": 124,
+  "from": "planifiee",
+  "to": "enlevee",
+  "client": {
+    "email": "…",
+    "phone": "…"
+  },
+  "tracking_url": "…"
+}
+```
+
+#### `mission_delivered` — Facturation automatique
+
+Envoie la facture au client dès son émission (mission livrée ou vente).
+
+Champ `data` envoyé :
+
+```json
+{
+  "invoice_id": "uuid",
+  "number": "F-2026-0343",
+  "kind": "transport",
+  "client": {
+    "email": "…"
+  },
+  "total_ttc": 792,
+  "due_date": "2026-12-31",
+  "pdf_url": "…"
+}
+```
+
+Retour attendu sur `/api/webhooks/n8n/mission_delivered` :
+
+```json
+{
+  "invoice_id": "uuid",
+  "sent": true
+}
+```
+
+#### `invoice_reminder` — Relance des impayés
+
+Relance les factures échues et non réglées ; les passe au statut « en retard ».
+
+Champ `data` envoyé :
+
+```json
+{
+  "invoice_id": "uuid",
+  "number": "F-2026-0264",
+  "client": {
+    "display_name": "…",
+    "email": "…"
+  },
+  "days_overdue": 15,
+  "reminder": 2,
+  "balance": 1758,
+  "pdf_url": "…"
+}
+```
+
+#### `document_expiring` — Alertes documents
+
+Prévient l'administrateur des échéances flotte et chauffeurs (CT, assurance, permis, FIMO…).
+
+Champ `data` envoyé :
+
+```json
+{
+  "items": [
+    {
+      "type": "truck_deadline",
+      "title": "Porteur 8 places (FG-482-KL) — Contrôle technique",
+      "due_date": "2026-12-08",
+      "days_left": 7
+    }
+  ]
+}
+```
+
+#### `stock_dormant` — Stock dormant
+
+Signale les véhicules immobilisés avec une suggestion de baisse de prix.
+
+Champ `data` envoyé :
+
+```json
+{
+  "vehicles": [
+    {
+      "vehicle_id": "uuid",
+      "reference": "VO-0013",
+      "title": "Ford Fiesta",
+      "days_in_stock": 74,
+      "price": 9200,
+      "suggested_price": 8900
+    }
+  ]
+}
+```
+
+#### `vehicle_for_sale` — Annonce IA
+
+Rédige l'annonce optimisée Leboncoin / La Centrale (bouton « Générer l'annonce » ou mise en vente).
+
+Champ `data` envoyé :
+
+```json
+{
+  "vehicle_id": "uuid",
+  "reference": "VO-0013",
+  "make": "Ford",
+  "model": "Fiesta",
+  "year": 2021,
+  "mileage": 38814,
+  "options": [
+    "GPS"
+  ],
+  "price": 9200
+}
+```
+
+Retour attendu sur `/api/webhooks/n8n/vehicle_for_sale` :
+
+```json
+{
+  "vehicle_id": "uuid",
+  "title": "Ford Fiesta 1.0 EcoBoost…",
+  "text": "Texte de l'annonce…"
+}
+```
+
+#### `weekly_report` — Rapport hebdomadaire
+
+Envoie les indicateurs de la semaine au dirigeant.
+
+Champ `data` envoyé :
+
+```json
+{
+  "week": "2026-W49",
+  "revenue_ht": 31250,
+  "transport_ht": 11250,
+  "vo_ht": 20000,
+  "missions_delivered": 12,
+  "vehicles_sold": 2,
+  "unpaid_amount": 5880,
+  "late_missions": 2,
+  "alerts": 7
+}
+```
+
+#### `document_ocr` — Lecture IA des documents
+
+Lit la carte grise ou la facture d'achat importée et pré-remplit la fiche véhicule.
+
+Champ `data` envoyé :
+
+```json
+{
+  "vehicle_id": "uuid",
+  "document_id": "uuid",
+  "doc_type": "carte_grise",
+  "file_url": "URL signée valable 1 h"
+}
+```
+
+Retour attendu sur `/api/webhooks/n8n/document_ocr` :
+
+```json
+{
+  "vehicle_id": "uuid",
+  "fields": {
+    "vin": "VF1…",
+    "plate": "AB-123-CD",
+    "first_registration": "2019-05-14",
+    "make": "Renault",
+    "model": "Clio",
+    "fiscal_power": 4
+  }
+}
+```
+
+<!-- webhooks:end -->
 
 ## Design system
 
