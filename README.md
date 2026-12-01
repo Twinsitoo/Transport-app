@@ -51,7 +51,7 @@ npm run users:test   # crée les comptes de test (après création du compte adm
 | 2 | Auth et rôles | ✅ (à brancher sur Supabase) |
 | 3 | Dashboard | ✅ |
 | 4 | Transport / convoyage | ✅ (PV chauffeur au module 9) |
-| 5 | Véhicules d'occasion | ⏳ |
+| 5 | Véhicules d'occasion | ✅ |
 | 6 | Facturation | ⏳ |
 | 7 | Automatisations | ⏳ |
 | 8 | Paramètres | ⏳ |
@@ -78,6 +78,26 @@ npm run users:test   # crée les comptes de test (après création du compte adm
   « Facturée » est posé uniquement par la facturation.
 - **Automatisations** déclenchées : `quote_created`, `mission_status_changed`, `mission_confirmed`,
   `mission_delivered` (via `triggerAutomation`, désactivé en mode démo).
+
+## Véhicules d'occasion
+
+| Page | Rôle |
+|------|------|
+| `/vehicules` | Stock : indicateurs (valeur, marge potentielle, durée, dormants), grille ou liste, filtres |
+| `/vehicules/nouveau` | Ajout d'un véhicule repéré ou acheté, marge prévisionnelle en direct |
+| `/vehicules/[id]` | Fiche : cycle de vente, marge, frais, photos, annonce, documents, rapatriement |
+
+- **Marge** (`src/lib/vo/pricing.ts`) : prix d'achat + frais = prix de revient ; marge brute et % ;
+  TVA sur marge (art. 297 A CGI : marge × 20/120) ou régime normal.
+- **Stock dormant** : au-delà de `companies.dormant_stock_days` (60 j par défaut). Baisse suggérée de
+  3 % par tranche de 15 jours (max 12 %, jamais sous le prix de revient + 5 %), au plus une fois
+  tous les 15 jours (`vehicles_stock.price_changed_at`).
+- **Photos** : compressées dans le navigateur (1600 px, JPEG), envoyées dans le bucket public
+  `vehicle-photos`, ordre modifiable par glisser-déposer, photo de couverture.
+- **Documents** : bucket privé `documents`, liens signés valables 1 h.
+- **Annonce** : le bouton « Générer l'annonce » appelle le webhook `N8N_WEBHOOK_VEHICLE_FOR_SALE`
+  (réponse attendue `{ "title": "...", "text": "..." }`) ; sans réponse, un modèle local est utilisé.
+- **Rapatriement** : crée une mission de transport (plateau) de l'adresse d'achat vers l'entreprise.
 
 ## Design system
 

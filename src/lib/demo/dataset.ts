@@ -12,7 +12,9 @@ import type {
   Client,
   Company,
   Driver,
+  DocumentRow,
   DriverAbsence,
+  VehiclePhoto,
   RequestStatus,
   TransportRequest,
   Invoice,
@@ -30,6 +32,8 @@ export type DemoDataset = {
   pricingRules: PricingRule[];
   requests: TransportRequest[];
   absences: DriverAbsence[];
+  vehiclePhotos: VehiclePhoto[];
+  documents: DocumentRow[];
   profiles: Profile[];
   clients: Client[];
   suppliers: Supplier[];
@@ -241,6 +245,13 @@ export function buildDemoDataset(today: Date): DemoDataset {
     ["Peugeot", "208", "1.2 PureTech 100 Allure", "essence", "manuelle", 15900],
     ["Citroën", "C5 Aircross", "1.5 BlueHDi 130 Feel", "diesel", "automatique", 21900],
   ];
+  const OPTION_SETS = [
+    ["Climatisation automatique", "GPS", "Radar de recul", "Bluetooth", "Régulateur de vitesse"],
+    ["Apple CarPlay / Android Auto", "Caméra de recul", "Jantes alliage", "Climatisation"],
+    ["Toit panoramique", "Sièges chauffants", "GPS", "Accès sans clé", "Feux LED"],
+    ["Climatisation", "Bluetooth", "Limiteur de vitesse"],
+    ["Régulateur adaptatif", "Aide au maintien de voie", "Caméra 360°", "GPS", "Hayon électrique"],
+  ];
   const COLORS = ["Gris platine", "Blanc nacré", "Noir", "Bleu cobalt", "Rouge flamme", "Gris foncé", "Blanc"];
   const LETTERS = "ABCDEFGHJKLMNPRSTVWXYZ";
   const plate = () =>
@@ -314,6 +325,19 @@ export function buildDemoDataset(today: Date): DemoDataset {
       // Acheteurs : surtout des particuliers de passage ; deux clients suivis dans le CRM
       buyer_client_id: sold && i % 5 === 0 ? clients[6 + ((i / 5) % 2)].id : null,
       created_at: ts(addDays(purchaseDate ?? today, -int(2, 10))),
+      first_registration: `${year}-${String(int(1, 12)).padStart(2, "0")}-15`,
+      doors: model.includes("500") || model.includes("Cooper") ? 3 : 5,
+      seats: 5,
+      fiscal_power: int(4, 8),
+      power_hp: int(70, 160),
+      options: OPTION_SETS[i % OPTION_SETS.length],
+      source: pick(["Particulier", "Enchères", "Reprise client", "Marchand"]),
+      spotted_at: purchaseDate ? isoDate(addDays(purchaseDate, -int(3, 12))) : isoDate(addDays(today, -int(1, 6))),
+      delivered_at: status === "livre" && soldDate ? isoDate(addDays(soldDate, int(2, 6))) : null,
+      ad_title: null,
+      ad_text: null,
+      ad_generated_at: null,
+      notes: null,
     });
 
     // Frais : rien pour un véhicule seulement repéré ; davantage au fil de la préparation
@@ -637,5 +661,5 @@ export function buildDemoDataset(today: Date): DemoDataset {
     { id: uid(15, 1), driver_id: drivers[2].id, start_date: isoDate(addDays(today, 3)), end_date: isoDate(addDays(today, 7)), reason: "conges" },
   ];
 
-  return { company, pricingRules, requests, absences, profiles, clients, suppliers, drivers, trucks, missions, missionVehicles, vehicles, vehicleCosts, invoices, activity };
+  return { company, pricingRules, requests, absences, vehiclePhotos: [], documents: [], profiles, clients, suppliers, drivers, trucks, missions, missionVehicles, vehicles, vehicleCosts, invoices, activity };
 }

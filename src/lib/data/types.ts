@@ -203,6 +203,49 @@ export type VehicleStock = {
   sold_at: string | null;
   buyer_client_id: string | null;
   created_at: string;
+  // Détails complémentaires (fiche véhicule)
+  first_registration?: string | null;
+  doors?: number | null;
+  seats?: number | null;
+  fiscal_power?: number | null;
+  power_hp?: number | null;
+  options?: string[];
+  source?: string | null;
+  spotted_at?: string | null;
+  delivered_at?: string | null;
+  ad_title?: string | null;
+  ad_text?: string | null;
+  ad_generated_at?: string | null;
+  notes?: string | null;
+  price_changed_at?: string | null;
+};
+
+export type Energy = NonNullable<VehicleStock["energy"]>;
+export type Gearbox = NonNullable<VehicleStock["gearbox"]>;
+
+export type VehiclePhoto = {
+  id: string;
+  vehicle_id: string;
+  /** Chemin dans le bucket (Supabase) ou URL de données (mode démo). */
+  file_path: string;
+  /** URL affichable. */
+  url: string;
+  position: number;
+  is_cover: boolean;
+};
+
+export type DocumentRow = {
+  id: string;
+  entity_type: "driver" | "truck" | "vehicle" | "client" | "supplier" | "mission" | "company";
+  entity_id: string;
+  doc_type: string;
+  label: string | null;
+  file_path: string;
+  url: string | null;
+  mime_type: string | null;
+  size_bytes: number | null;
+  expires_at: string | null;
+  created_at: string;
 };
 
 export type VehicleCost = {
