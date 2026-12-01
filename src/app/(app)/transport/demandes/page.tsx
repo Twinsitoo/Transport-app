@@ -1,19 +1,44 @@
-import { Inbox } from "lucide-react";
-import { ModulePlaceholder } from "@/components/glass";
+import { Plus } from "lucide-react";
+import Link from "next/link";
+import { Suspense } from "react";
+import { CopyLinkButton } from "@/components/data/copy-button";
+import { CardSkeleton, GlassCard, PageHeader } from "@/components/glass";
+import { RequestsTable } from "@/components/transport/requests-table";
+import { buttonVariants } from "@/components/ui/button";
 import { requireRoute } from "@/lib/auth/session";
+import { listRequests } from "@/lib/data/transport";
+import { cn } from "@/lib/utils";
 
 export const metadata = { title: "Demandes de transport" };
 
-export default async function Page() {
+async function Requests() {
   await requireRoute("/transport/demandes");
+  const rows = await listRequests();
   return (
-    <ModulePlaceholder
-      title="Demandes de transport"
-      description="Devis entrants : formulaire public et saisie interne."
-      icon={Inbox}
-      accent="transport"
-      step="Module Transport"
-      features={["Formulaire public de devis partageable","Saisie interne d'une demande","Calcul automatique via OpenRouteService","Conversion d'une demande en mission"]}
-    />
+    <GlassCard>
+      <RequestsTable rows={rows} />
+    </GlassCard>
+  );
+}
+
+export default function RequestsPage() {
+  return (
+    <>
+      <PageHeader
+        title="Demandes de transport"
+        description="Devis reçus par le formulaire public ou saisis par l'équipe, prix calculé automatiquement."
+        actions={
+          <>
+            <CopyLinkButton path="/devis" label="Lien du formulaire public" />
+            <Link href="/transport/demandes/nouvelle" className={cn(buttonVariants(), "h-9 rounded-xl")}>
+              <Plus /> Nouvelle demande
+            </Link>
+          </>
+        }
+      />
+      <Suspense fallback={<CardSkeleton />}>
+        <Requests />
+      </Suspense>
+    </>
   );
 }

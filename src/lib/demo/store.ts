@@ -21,3 +21,20 @@ export async function getDemoDataset(): Promise<DemoDataset> {
   }
   return cached.data;
 }
+
+/**
+ * Modification des données de démo : conservée en mémoire du serveur
+ * (jusqu'au redémarrage ou au changement de jour), partagée par tous les visiteurs.
+ */
+export async function mutateDemo<T>(fn: (ds: DemoDataset) => T): Promise<T> {
+  const ds = await getDemoDataset();
+  return fn(ds);
+}
+
+let seq = 0;
+/** Identifiant unique pour une ligne créée en mode démo. */
+export function demoId(): string {
+  seq += 1;
+  const hex = (Date.now() * 1000 + seq).toString(16).slice(-12).padStart(12, "0");
+  return `00000000-0000-4000-9000-${hex}`;
+}

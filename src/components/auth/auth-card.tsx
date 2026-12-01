@@ -2,6 +2,8 @@ import { GlassCard } from "@/components/glass";
 import { Brand } from "@/components/layout/brand";
 import { ThemeToggle } from "@/components/layout/theme-toggle";
 
+export { Field, FormMessage, inputClass } from "@/components/forms/field";
+
 /** Gabarit des écrans d'authentification (connexion, mot de passe). */
 export function AuthCard({
   title,
@@ -31,43 +33,5 @@ export function AuthCard({
         </p>
       </div>
     </div>
-  );
-}
-
-export function Field({
-  label,
-  children,
-  hint,
-}: {
-  label: string;
-  children: React.ReactNode;
-  hint?: React.ReactNode;
-}) {
-  return (
-    <label className="block">
-      <span className="mb-1.5 flex items-center justify-between text-xs font-medium text-muted-foreground">
-        {label}
-        {hint}
-      </span>
-      {children}
-    </label>
-  );
-}
-
-export const inputClass =
-  "h-10 w-full rounded-xl border border-border bg-foreground/[0.04] px-3 text-sm outline-none transition-colors placeholder:text-muted-foreground/70 focus:border-ring/60 focus:ring-2 focus:ring-ring/30";
-
-export function FormMessage({ type, children }: { type: "error" | "success"; children: React.ReactNode }) {
-  return (
-    <p
-      role={type === "error" ? "alert" : "status"}
-      className={
-        type === "error"
-          ? "rounded-xl bg-danger/10 px-3 py-2 text-sm text-danger ring-1 ring-danger/25"
-          : "rounded-xl bg-success/10 px-3 py-2 text-sm text-success ring-1 ring-success/25"
-      }
-    >
-      {children}
-    </p>
   );
 }

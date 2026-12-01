@@ -2,26 +2,13 @@
 
 import "leaflet/dist/leaflet.css";
 import L from "leaflet";
-import { Fragment, useEffect, useMemo, useState } from "react";
+import { Fragment, useEffect, useMemo } from "react";
+import { useIsDark } from "@/hooks/use-is-dark";
 import { CircleMarker, MapContainer, Marker, Polyline, TileLayer, Tooltip, useMap } from "react-leaflet";
 import type { MapMission } from "@/lib/data/dashboard-compute";
 import { formatDateTime } from "@/lib/format";
 import { MISSION_STATUS } from "@/lib/status";
 import { cn } from "@/lib/utils";
-
-/** Suit le thème clair/sombre (classe .dark sur <html>). */
-function useIsDark() {
-  const [dark, setDark] = useState(true);
-  useEffect(() => {
-    const root = document.documentElement;
-    const update = () => setDark(root.classList.contains("dark"));
-    update();
-    const obs = new MutationObserver(update);
-    obs.observe(root, { attributes: true, attributeFilter: ["class"] });
-    return () => obs.disconnect();
-  }, []);
-  return dark;
-}
 
 /** Cadre la carte sur l'ensemble des trajets affichés. */
 function FitBounds({ missions }: { missions: MapMission[] }) {

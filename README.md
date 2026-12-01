@@ -50,12 +50,34 @@ npm run users:test   # crée les comptes de test (après création du compte adm
 | 1 | Design system et layout | ✅ |
 | 2 | Auth et rôles | ✅ (à brancher sur Supabase) |
 | 3 | Dashboard | ✅ |
-| 4 | Transport / convoyage | ⏳ |
+| 4 | Transport / convoyage | ✅ (PV chauffeur au module 9) |
 | 5 | Véhicules d'occasion | ⏳ |
 | 6 | Facturation | ⏳ |
 | 7 | Automatisations | ⏳ |
 | 8 | Paramètres | ⏳ |
 | 9 | Vue mobile chauffeur | ⏳ |
+
+## Transport
+
+| Page | Rôle |
+|------|------|
+| `/devis` | Formulaire **public** de demande de devis (lien partageable), prix affiché instantanément |
+| `/transport/demandes` | Demandes reçues : filtres, statut, conversion en mission |
+| `/transport/missions` | Missions en **kanban** (glisser-déposer), **calendrier** hebdomadaire ou **liste** filtrable |
+| `/transport/missions/[id]` | Fiche mission : étapes, affectation chauffeur + porteur, carte, lien de suivi |
+| `/suivi/[token]` | Suivi **public** pour le client (statut, livraison prévue, position), rafraîchi toutes les 30 s |
+
+- **Prix** (`src/lib/pricing.ts`) : forfait + €/km, prix plancher, remise par véhicule supplémentaire,
+  supplément non roulant, coefficient d'urgence, arrondi aux 5 €. Grille dans la table `pricing_rules`.
+- **Distance** (`src/lib/geo.ts`) : géocodage par la Base Adresse Nationale (gratuit, sans clé) ;
+  itinéraire routier par OpenRouteService si `OPENROUTESERVICE_API_KEY` est défini, sinon estimation.
+- **Disponibilités** : un chauffeur est indisponible s'il est absent, déjà sur une mission qui chevauche
+  le créneau, ou si un document (permis, FIMO/FCO, visite médicale, carte conducteur) est expiré à la date ;
+  un porteur s'il est en maintenance, déjà pris, ou si son CT / assurance / chronotachygraphe est échu.
+- **Règles de statut** : « Planifiée » et au-delà exigent un chauffeur (et un porteur, sauf convoyage) ;
+  « Facturée » est posé uniquement par la facturation.
+- **Automatisations** déclenchées : `quote_created`, `mission_status_changed`, `mission_confirmed`,
+  `mission_delivered` (via `triggerAutomation`, désactivé en mode démo).
 
 ## Design system
 

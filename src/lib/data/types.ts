@@ -108,10 +108,14 @@ export type Mission = {
   pickup_city: string | null;
   pickup_lat: number | null;
   pickup_lng: number | null;
+  pickup_contact: string | null;
+  pickup_phone: string | null;
   delivery_address: string;
   delivery_city: string | null;
   delivery_lat: number | null;
   delivery_lng: number | null;
+  delivery_contact: string | null;
+  delivery_phone: string | null;
   planned_pickup_at: string | null;
   planned_delivery_at: string | null;
   picked_up_at: string | null;
@@ -124,6 +128,45 @@ export type Mission = {
   current_lng: number | null;
   tracking_token: string;
   created_at: string;
+};
+
+export type RequestStatus = "nouvelle" | "devis_envoye" | "acceptee" | "refusee" | "convertie";
+
+export type TransportRequest = {
+  id: string;
+  company_id: string;
+  source: "public" | "interne";
+  status: RequestStatus;
+  client_id: string | null;
+  contact_name: string | null;
+  contact_company: string | null;
+  contact_email: string | null;
+  contact_phone: string | null;
+  pickup_address: string;
+  pickup_lat: number | null;
+  pickup_lng: number | null;
+  delivery_address: string;
+  delivery_lat: number | null;
+  delivery_lng: number | null;
+  desired_date: string | null;
+  transport_type: TransportType;
+  vehicles_count: number;
+  vehicles_description: string | null;
+  is_urgent: boolean;
+  non_rolling: boolean;
+  distance_km: number | null;
+  duration_min: number | null;
+  computed_price_ht: number | null;
+  notes: string | null;
+  created_at: string;
+};
+
+export type DriverAbsence = {
+  id: string;
+  driver_id: string;
+  start_date: string;
+  end_date: string;
+  reason: "conges" | "maladie" | "formation" | "autre";
 };
 
 export type MissionVehicle = {

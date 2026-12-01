@@ -42,6 +42,14 @@ export const QUOTE_STATUS = {
   expire: { label: "Expiré", tone: "amber" },
 } as const satisfies Record<string, StatusDef>;
 
+export const REQUEST_STATUS = {
+  nouvelle: { label: "Nouvelle", tone: "cyan" },
+  devis_envoye: { label: "Devis envoyé", tone: "blue" },
+  acceptee: { label: "Acceptée", tone: "green" },
+  refusee: { label: "Refusée", tone: "red" },
+  convertie: { label: "Convertie en mission", tone: "violet" },
+} as const satisfies Record<string, StatusDef>;
+
 export const AUTOMATION_STATUS = {
   success: { label: "Succès", tone: "green" },
   error: { label: "Erreur", tone: "red" },

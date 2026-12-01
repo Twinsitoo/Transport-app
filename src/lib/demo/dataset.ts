@@ -6,11 +6,15 @@
  * Volumes : 1 entreprise, 8 clients, 5 fournisseurs, 3 chauffeurs, 3 porteurs,
  * 20 missions, 25 véhicules (15 en stock, 10 vendus), 12 mois de factures.
  */
+import type { PricingRule } from "../pricing";
 import type {
   ActivityItem,
   Client,
   Company,
   Driver,
+  DriverAbsence,
+  RequestStatus,
+  TransportRequest,
   Invoice,
   Mission,
   MissionVehicle,
@@ -23,6 +27,9 @@ import type {
 
 export type DemoDataset = {
   company: Company;
+  pricingRules: PricingRule[];
+  requests: TransportRequest[];
+  absences: DriverAbsence[];
   profiles: Profile[];
   clients: Client[];
   suppliers: Supplier[];
@@ -422,10 +429,14 @@ export function buildDemoDataset(today: Date): DemoDataset {
       pickup_city: A.name,
       pickup_lat: A.lat,
       pickup_lng: A.lng,
+      pickup_contact: client.display_name,
+      pickup_phone: client.phone,
       delivery_address: `${B.street}, ${B.cp} ${B.name}`,
       delivery_city: B.name,
       delivery_lat: B.lat,
       delivery_lng: B.lng,
+      delivery_contact: null,
+      delivery_phone: null,
       planned_pickup_at: pickupAt,
       planned_delivery_at: plannedDelivery,
       picked_up_at: started ? pickupAt : null,
@@ -566,5 +577,65 @@ export function buildDemoDataset(today: Date): DemoDataset {
   pushActivity(1500, { type: "vehicle_status", entity_type: "vehicle", entity_id: soldRecent[1].id, title: `${soldRecent[1].make} ${soldRecent[1].model} vendue`, amount: soldRecent[1].sold_price! - soldRecent[1].purchase_price! - costsOf(soldRecent[1].id), tone: "success" });
   pushActivity(2100, { type: "mission_status", entity_type: "mission", entity_id: mBy("annulee")[0]?.id ?? mBy("devis")[0].id, title: `Nouvelle demande de devis Lyon → Dijon`, amount: null, tone: "neutral" });
 
-  return { company, profiles, clients, suppliers, drivers, trucks, missions, missionVehicles, vehicles, vehicleCosts, invoices, activity };
+  // --- Grille tarifaire (identique aux valeurs par défaut de la migration) -----
+  const pricingRules: PricingRule[] = [
+    { transport_type: "porte_voitures", label: "Porte-voitures", base_price: 80, price_per_km: 0.85, min_price: 150, extra_vehicle_discount_pct: 15, urgency_multiplier: 1.25, non_rolling_surcharge: 40, is_active: true },
+    { transport_type: "plateau", label: "Plateau (1 véhicule)", base_price: 60, price_per_km: 1.1, min_price: 120, extra_vehicle_discount_pct: 0, urgency_multiplier: 1.3, non_rolling_surcharge: 50, is_active: true },
+    { transport_type: "chauffeur", label: "Convoyage par chauffeur", base_price: 40, price_per_km: 0.65, min_price: 90, extra_vehicle_discount_pct: 0, urgency_multiplier: 1.3, non_rolling_surcharge: 0, is_active: true },
+  ];
+
+  // --- Demandes de transport ---------------------------------------------------
+  const REQ: [RequestStatus, "public" | "interne", CityKey, CityKey, number, TransportRequest["transport_type"], number, boolean, string | null, string][] = [
+    ["nouvelle", "public", "lyon", "dijon", 0.1, "porte_voitures", 2, false, null, "Bastien Morel|bastien.morel@example.com|06 45 12 78 90|Auto Morel"],
+    ["nouvelle", "public", "grenoble", "nice", 0.4, "plateau", 1, true, null, "Élodie Martin|elodie.martin@example.com|07 12 34 56 78|"],
+    ["nouvelle", "interne", "paris", "rennes", 1, "porte_voitures", 4, false, clients[1].id, ""],
+    ["devis_envoye", "public", "toulouse", "bordeaux", 2, "chauffeur", 1, false, null, "Yanis Haddad|yanis.h@example.com|06 98 76 54 32|"],
+    ["devis_envoye", "interne", "marseille", "lyon", 3, "porte_voitures", 6, false, clients[3].id, ""],
+    ["acceptee", "interne", "nantes", "paris", 5, "porte_voitures", 3, false, clients[2].id, ""],
+    ["refusee", "public", "strasbourg", "lille", 9, "plateau", 1, false, null, "Chloé Weber|chloe.weber@example.com|06 22 11 33 44|"],
+  ];
+  const requests: TransportRequest[] = REQ.map(([status, source, from, to, daysAgo, type, count, urgent, clientId, contact], i) => {
+    const A = CITIES[from];
+    const B = CITIES[to];
+    const [name, email, phone, company] = contact ? contact.split("|") : [null, null, null, null];
+    const km = distanceKm(from, to);
+    const [base, perKm, min] = RATES[type];
+    let price = Math.max(min, base + perKm * km) * (1 + (count - 1) * 0.85);
+    if (urgent) price *= 1.3;
+    return {
+      id: uid(14, i + 1),
+      company_id: C,
+      source,
+      status,
+      client_id: clientId,
+      contact_name: name || null,
+      contact_company: company || null,
+      contact_email: email || null,
+      contact_phone: phone || null,
+      pickup_address: `${A.street}, ${A.cp} ${A.name}`,
+      pickup_lat: A.lat,
+      pickup_lng: A.lng,
+      delivery_address: `${B.street}, ${B.cp} ${B.name}`,
+      delivery_lat: B.lat,
+      delivery_lng: B.lng,
+      desired_date: isoDate(addDays(today, int(3, 14))),
+      transport_type: type,
+      vehicles_count: count,
+      vehicles_description: count > 1 ? `${count} véhicules de flotte (citadines)` : pick(VEHICLE_NAMES),
+      is_urgent: urgent,
+      non_rolling: false,
+      distance_km: km,
+      duration_min: Math.round((km / 75) * 60),
+      computed_price_ht: Math.round(price / 5) * 5,
+      notes: null,
+      created_at: new Date(today.getTime() - daysAgo * DAY - int(1, 8) * 3_600_000).toISOString(),
+    };
+  });
+
+  // --- Absences ----------------------------------------------------------------
+  const absences: DriverAbsence[] = [
+    { id: uid(15, 1), driver_id: drivers[2].id, start_date: isoDate(addDays(today, 3)), end_date: isoDate(addDays(today, 7)), reason: "conges" },
+  ];
+
+  return { company, pricingRules, requests, absences, profiles, clients, suppliers, drivers, trucks, missions, missionVehicles, vehicles, vehicleCosts, invoices, activity };
 }
