@@ -59,7 +59,7 @@ export function KpiCard({
         format={format}
         className="mt-2 block text-3xl font-bold tracking-tight tabular-nums"
       />
-      <div className="mt-2 flex items-center gap-2 text-xs">
+      <div className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs">
         {trend !== undefined && (
           <span
             className={cn(
@@ -72,7 +72,7 @@ export function KpiCard({
             {trend.toLocaleString("fr-FR", { maximumFractionDigits: 1 })} %
           </span>
         )}
-        {hint && <span className="truncate text-muted-foreground">{hint}</span>}
+        {hint && <span className="text-muted-foreground">{hint}</span>}
       </div>
     </GlassCard>
   );

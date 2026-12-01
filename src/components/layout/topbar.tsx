@@ -2,11 +2,12 @@ import { Bell, Search } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import type { Role } from "@/lib/auth/roles";
 import { BrandMark } from "./brand";
+import { DemoBadge } from "./demo-badge";
 import { MobileNav } from "./mobile-nav";
 import { ThemeToggle } from "./theme-toggle";
 import { UserMenu, type CurrentUser } from "./user-menu";
 
-export function Topbar({ user, role }: { user: CurrentUser; role: Role }) {
+export function Topbar({ user, role, demo = false }: { user: CurrentUser; role: Role; demo?: boolean }) {
   return (
     <header className="sticky top-0 z-30 px-3 pt-3 md:pl-0">
       <div className="glass flex h-14 items-center gap-2 rounded-2xl px-2 sm:px-3">
@@ -24,6 +25,11 @@ export function Topbar({ user, role }: { user: CurrentUser; role: Role }) {
         </label>
 
         <div className="ml-auto flex items-center gap-1">
+          {demo && (
+            <div className="mr-1">
+              <DemoBadge role={role} />
+            </div>
+          )}
           <Button variant="ghost" size="icon" className="relative rounded-xl" aria-label="Notifications">
             <Bell className="size-4.5" />
             <span className="absolute top-1.5 right-1.5 size-2 rounded-full bg-danger ring-2 ring-background" />

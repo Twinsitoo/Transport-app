@@ -1,18 +1,23 @@
 import { Camera, MapPin, PenLine, Smartphone } from "lucide-react";
 import { GlassCard } from "@/components/glass";
 import { BrandMark } from "@/components/layout/brand";
+import { DemoBadge } from "@/components/layout/demo-badge";
 import { ThemeToggle } from "@/components/layout/theme-toggle";
+import { requireUser } from "@/lib/auth/session";
+import { isDemoMode } from "@/lib/demo/store";
 
 export const metadata = { title: "Mes missions" };
 
 /** Vue mobile chauffeur : interface dédiée, construite au dernier module. */
-export default function ChauffeurPage() {
+export default async function ChauffeurPage() {
+  const user = await requireUser();
   return (
     <div className="mx-auto flex min-h-dvh max-w-md flex-col px-4 pt-4 pb-8">
       <header className="glass flex h-14 items-center gap-3 rounded-2xl px-3">
         <BrandMark className="size-8" />
         <p className="text-sm font-semibold">Mes missions</p>
-        <div className="ml-auto">
+        <div className="ml-auto flex items-center gap-1">
+          {isDemoMode && <DemoBadge role={user.role} />}
           <ThemeToggle />
         </div>
       </header>

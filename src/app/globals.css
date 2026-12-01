@@ -93,6 +93,18 @@
   --chart-4: #7c3aed;
   --chart-5: #e11d48;
 
+  /* Graphiques : palette validée (contraste, daltonisme) dans les deux thèmes */
+  --viz-1: #0891b2; /* transport */
+  --viz-2: #d97706; /* VO */
+  --viz-3: #8b5cf6;
+  --viz-4: #059669;
+  --viz-5: #ec4899;
+  --viz-positive: #059669;
+  --viz-negative: #e11d48;
+  --viz-surface: #eef0fc;
+  --viz-grid: rgb(15 23 42 / 0.08);
+  --viz-axis: #64748b;
+
   /* Verre */
   --glass-bg: rgb(255 255 255 / 0.55);
   --glass-bg-strong: rgb(255 255 255 / 0.75);
@@ -150,6 +162,12 @@
   --chart-3: #10b981;
   --chart-4: #a78bfa;
   --chart-5: #f43f5e;
+
+  --viz-positive: #10b981;
+  --viz-negative: #f43f5e;
+  --viz-surface: #161a35;
+  --viz-grid: rgb(255 255 255 / 0.07);
+  --viz-axis: #94a3b8;
 
   --glass-bg: rgb(255 255 255 / 0.05);
   --glass-bg-strong: rgb(255 255 255 / 0.08);
@@ -248,6 +266,50 @@
 @keyframes blob-float-3 {
   0%, 100% { transform: translate(0, 0) scale(1); }
   50% { transform: translate(6vw, -8vh) scale(1.15); }
+}
+
+/* Carte : tuiles OpenStreetMap désaturées ; inversées en thème sombre */
+.missions-map .leaflet-tile-pane {
+  filter: saturate(0.35) contrast(0.95);
+}
+.missions-map--dark .leaflet-tile-pane {
+  filter: invert(1) hue-rotate(200deg) saturate(0.35) brightness(0.85) contrast(0.9);
+}
+.missions-map .leaflet-control-attribution {
+  background: var(--glass-bg-strong);
+  color: var(--muted-foreground);
+  backdrop-filter: blur(8px);
+  border-radius: 6px 0 0 0;
+}
+.missions-map .leaflet-control-attribution a {
+  color: var(--muted-foreground);
+}
+.missions-map .leaflet-tooltip {
+  background: var(--popover);
+  color: var(--popover-foreground);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  box-shadow: var(--glass-shadow);
+}
+.missions-map .leaflet-tooltip-top::before {
+  border-top-color: var(--border);
+}
+.missions-map .leaflet-bar a {
+  background: var(--glass-bg-strong);
+  color: var(--foreground);
+  border-color: var(--border);
+}
+
+/* Entrée de page */
+@keyframes page-in {
+  from { opacity: 0; transform: translateY(10px); }
+  to { opacity: 1; transform: none; }
+}
+@utility animate-page-in {
+  animation: page-in 0.35s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+@media (prefers-reduced-motion: reduce) {
+  .animate-page-in { animation: none; }
 }
 
 @keyframes shimmer {

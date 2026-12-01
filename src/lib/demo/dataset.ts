@@ -1,0 +1,570 @@
+/**
+ * Jeu de données de démonstration réaliste et déterministe.
+ * Les dates sont calculées par rapport à « today » : le dashboard reste parlant
+ * quel que soit le jour. Sert au mode démo et au script de remplissage (seed).
+ *
+ * Volumes : 1 entreprise, 8 clients, 5 fournisseurs, 3 chauffeurs, 3 porteurs,
+ * 20 missions, 25 véhicules (15 en stock, 10 vendus), 12 mois de factures.
+ */
+import type {
+  ActivityItem,
+  Client,
+  Company,
+  Driver,
+  Invoice,
+  Mission,
+  MissionVehicle,
+  Profile,
+  Supplier,
+  Truck,
+  VehicleCost,
+  VehicleStock,
+} from "../data/types";
+
+export type DemoDataset = {
+  company: Company;
+  profiles: Profile[];
+  clients: Client[];
+  suppliers: Supplier[];
+  drivers: Driver[];
+  trucks: Truck[];
+  missions: Mission[];
+  missionVehicles: MissionVehicle[];
+  vehicles: VehicleStock[];
+  vehicleCosts: VehicleCost[];
+  invoices: Invoice[];
+  activity: ActivityItem[];
+};
+
+// ---------------------------------------------------------------------------
+// Outils
+// ---------------------------------------------------------------------------
+
+/** Générateur pseudo-aléatoire déterministe (mulberry32). */
+function rng(seed: number) {
+  let a = seed >>> 0;
+  return () => {
+    a = (a + 0x6d2b79f5) >>> 0;
+    let t = a;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+/** UUID stable dérivé d'un préfixe et d'un index (lisible en debug). */
+function uid(prefix: number, n: number): string {
+  const hex = (prefix * 1_000_000 + n).toString(16).padStart(12, "0");
+  return `00000000-0000-4000-8000-${hex}`;
+}
+
+const DAY = 86_400_000;
+const addDays = (d: Date, n: number) => new Date(d.getTime() + n * DAY);
+const isoDate = (d: Date) => d.toISOString().slice(0, 10);
+const at = (d: Date, hour: number, min = 0) => {
+  const x = new Date(d);
+  x.setUTCHours(hour - 1, min, 0, 0); // ≈ heure de Paris (UTC+1 en hiver)
+  return x.toISOString();
+};
+const round2 = (n: number) => Math.round(n * 100) / 100;
+
+const CITIES = {
+  lyon: { name: "Lyon", lat: 45.764, lng: 4.8357, street: "12 rue Garibaldi", cp: "69003" },
+  marseille: { name: "Marseille", lat: 43.2965, lng: 5.3698, street: "45 boulevard Michelet", cp: "13008" },
+  paris: { name: "Paris", lat: 48.8566, lng: 2.3522, street: "8 avenue de la Porte d'Ivry", cp: "75013" },
+  lille: { name: "Lille", lat: 50.6292, lng: 3.0573, street: "120 rue Nationale", cp: "59000" },
+  nantes: { name: "Nantes", lat: 47.2184, lng: -1.5536, street: "3 quai de la Fosse", cp: "44000" },
+  bordeaux: { name: "Bordeaux", lat: 44.8378, lng: -0.5792, street: "27 cours de la Marne", cp: "33800" },
+  toulouse: { name: "Toulouse", lat: 43.6047, lng: 1.4442, street: "14 route de Narbonne", cp: "31400" },
+  grenoble: { name: "Grenoble", lat: 45.1885, lng: 5.7245, street: "5 avenue Alsace-Lorraine", cp: "38000" },
+  dijon: { name: "Dijon", lat: 47.322, lng: 5.0415, street: "60 rue d'Auxonne", cp: "21000" },
+  saintEtienne: { name: "Saint-Étienne", lat: 45.4397, lng: 4.3872, street: "18 rue de la Montat", cp: "42100" },
+  montpellier: { name: "Montpellier", lat: 43.6108, lng: 3.8767, street: "220 avenue de la Mer", cp: "34000" },
+  strasbourg: { name: "Strasbourg", lat: 48.5734, lng: 7.7521, street: "9 route du Rhin", cp: "67100" },
+  clermont: { name: "Clermont-Ferrand", lat: 45.7772, lng: 3.087, street: "33 boulevard Lavoisier", cp: "63000" },
+  annecy: { name: "Annecy", lat: 45.8992, lng: 6.1294, street: "4 avenue de Genève", cp: "74000" },
+  rennes: { name: "Rennes", lat: 48.1173, lng: -1.6778, street: "71 route de Lorient", cp: "35000" },
+  nice: { name: "Nice", lat: 43.7102, lng: 7.262, street: "15 boulevard René Cassin", cp: "06200" },
+} as const;
+type CityKey = keyof typeof CITIES;
+
+function distanceKm(a: CityKey, b: CityKey) {
+  const A = CITIES[a];
+  const B = CITIES[b];
+  const toRad = (x: number) => (x * Math.PI) / 180;
+  const dLat = toRad(B.lat - A.lat);
+  const dLng = toRad(B.lng - A.lng);
+  const h = Math.sin(dLat / 2) ** 2 + Math.cos(toRad(A.lat)) * Math.cos(toRad(B.lat)) * Math.sin(dLng / 2) ** 2;
+  // Distance routière ≈ distance à vol d'oiseau × 1,25
+  return Math.round(2 * 6371 * Math.asin(Math.sqrt(h)) * 1.25);
+}
+
+// ---------------------------------------------------------------------------
+// Génération
+// ---------------------------------------------------------------------------
+
+export const DEMO_COMPANY_ID = uid(1, 1);
+export const DEMO_ADMIN_ID = uid(2, 1);
+
+export function buildDemoDataset(today: Date): DemoDataset {
+  const rand = rng(20261201);
+  const pick = <T,>(arr: readonly T[]) => arr[Math.floor(rand() * arr.length)];
+  const between = (min: number, max: number) => min + rand() * (max - min);
+  const int = (min: number, max: number) => Math.round(between(min, max));
+  const ts = (d: Date) => d.toISOString();
+  const C = DEMO_COMPANY_ID;
+
+  const company: Company = {
+    id: C,
+    name: "Rhône Convoyage & Occasions",
+    siret: "912 345 678 00014",
+    vat_number: "FR 27 912345678",
+    address: "14 avenue des Frères Lumière",
+    postal_code: "69008",
+    city: "Lyon",
+    phone: "04 78 00 12 34",
+    email: "contact@exemple-convoyage.fr",
+    iban: "FR76 3000 4000 0500 0012 3456 789",
+    dormant_stock_days: 60,
+  };
+
+  const profiles: Profile[] = [
+    { id: DEMO_ADMIN_ID, company_id: C, role: "admin", full_name: "Rony Martin", email: "admin@example.com", phone: null, is_active: true },
+    { id: uid(2, 2), company_id: C, role: "exploitant", full_name: "Julie Exploitation", email: "exploitant@example.com", phone: null, is_active: true },
+    { id: uid(2, 3), company_id: C, role: "commercial_vo", full_name: "Thomas Vente", email: "commercial@example.com", phone: null, is_active: true },
+    { id: uid(2, 4), company_id: C, role: "chauffeur", full_name: "Karim Benali", email: "chauffeur@example.com", phone: null, is_active: true },
+  ];
+
+  // --- Clients -------------------------------------------------------------
+  const clientDefs: [string, Client["type"], Client["category"], string | null, string | null, string | null, CityKey][] = [
+    ["Garage Durand", "b2b", "garage", null, "Pierre", "Durand", "lyon"],
+    ["LocAuto Nord", "b2b", "loueur", null, "Claire", "Dubois", "lille"],
+    ["Concession Ouest Automobiles", "b2b", "concession", null, "Hugo", "Lemoine", "nantes"],
+    ["Rent & Drive Sud", "b2b", "loueur", null, "Inès", "Garcia", "marseille"],
+    ["Garage des Alpes", "b2b", "garage", null, "Paul", "Girard", "grenoble"],
+    ["Vallée Auto Distribution", "b2b", "concession", null, "Camille", "Roux", "saintEtienne"],
+    ["", "b2c", "particulier", null, "Marc", "Petit", "bordeaux"],
+    ["", "b2c", "particulier", null, "Sophie", "Laurent", "dijon"],
+  ];
+  const clients: Client[] = clientDefs.map(([companyName, type, category, , first, last, city], i) => {
+    const c = CITIES[city];
+    const display = companyName || `${first} ${last}`;
+    return {
+      id: uid(3, i + 1),
+      company_id: C,
+      type,
+      category,
+      company_name: companyName || null,
+      first_name: first,
+      last_name: last,
+      display_name: display,
+      email: `${(first ?? "contact").toLowerCase()}.${(last ?? "").toLowerCase()}@example.com`,
+      phone: `0${int(1, 6)} ${int(10, 99)} ${int(10, 99)} ${int(10, 99)} ${int(10, 99)}`,
+      address: c.street,
+      postal_code: c.cp,
+      city: c.name,
+      created_at: ts(addDays(today, -int(200, 700))),
+    };
+  });
+  // Poids commerciaux : les loueurs et concessions pèsent plus lourd
+  const clientWeights = [14, 22, 18, 20, 8, 12, 3, 3];
+  const weightedClient = () => {
+    const total = clientWeights.reduce((a, b) => a + b, 0);
+    let r = rand() * total;
+    for (let i = 0; i < clients.length; i++) {
+      r -= clientWeights[i];
+      if (r <= 0) return clients[i];
+    }
+    return clients[0];
+  };
+
+  // --- Fournisseurs ----------------------------------------------------------
+  const suppliers: Supplier[] = [
+    { id: uid(4, 1), company_id: C, category: "garage", name: "Mécanique Express Vénissieux", contact_name: "Ali Haddad", phone: "04 72 11 22 33", email: "atelier@example.com", city: "Vénissieux" },
+    { id: uid(4, 2), company_id: C, category: "carrossier", name: "Carrosserie du Rhône", contact_name: "Jean Perret", phone: "04 78 44 55 66", email: "carrosserie@example.com", city: "Villeurbanne" },
+    { id: uid(4, 3), company_id: C, category: "controle_technique", name: "CT Lyon Est", contact_name: null, phone: "04 78 77 88 99", email: "ct@example.com", city: "Bron" },
+    { id: uid(4, 4), company_id: C, category: "encheres", name: "Enchères VO Centre-Est", contact_name: "Service acheteurs", phone: "04 73 12 12 12", email: "encheres@example.com", city: "Clermont-Ferrand" },
+    { id: uid(4, 5), company_id: C, category: "nettoyage", name: "Clean Auto Pro", contact_name: "Laura Simon", phone: "06 12 34 56 78", email: "clean@example.com", city: "Lyon" },
+  ];
+
+  // --- Chauffeurs & porteurs -----------------------------------------------
+  const drivers: Driver[] = [
+    { id: uid(5, 1), company_id: C, profile_id: uid(2, 4), first_name: "Karim", last_name: "Benali", full_name: "Karim Benali", phone: "06 11 22 33 44", email: "chauffeur@example.com",
+      license_expiry: isoDate(addDays(today, 900)), fimo_fco_expiry: isoDate(addDays(today, 21)), medical_expiry: isoDate(addDays(today, 240)), driver_card_expiry: isoDate(addDays(today, 400)), status: "actif", color: "#22d3ee" },
+    { id: uid(5, 2), company_id: C, profile_id: null, first_name: "Lucas", last_name: "Moreau", full_name: "Lucas Moreau", phone: "06 22 33 44 55", email: "lucas.moreau@example.com",
+      license_expiry: isoDate(addDays(today, 1300)), fimo_fco_expiry: isoDate(addDays(today, 600)), medical_expiry: isoDate(addDays(today, 6)), driver_card_expiry: isoDate(addDays(today, 700)), status: "actif", color: "#a78bfa" },
+    { id: uid(5, 3), company_id: C, profile_id: null, first_name: "Nadia", last_name: "Ferreira", full_name: "Nadia Ferreira", phone: "06 33 44 55 66", email: "nadia.ferreira@example.com",
+      license_expiry: isoDate(addDays(today, 2000)), fimo_fco_expiry: isoDate(addDays(today, 900)), medical_expiry: isoDate(addDays(today, 500)), driver_card_expiry: isoDate(addDays(today, 820)), status: "actif", color: "#f59e0b" },
+  ];
+
+  const trucks: Truck[] = [
+    { id: uid(6, 1), company_id: C, name: "Porte-voitures 8 places", type: "porte_voitures", plate: "FG-482-KL", brand: "Iveco", model: "Stralis", capacity: 8,
+      ct_expiry: isoDate(addDays(today, -3)), insurance_expiry: isoDate(addDays(today, 180)), next_service_date: isoDate(addDays(today, 45)), tachograph_expiry: isoDate(addDays(today, 300)), status: "en_mission" },
+    { id: uid(6, 2), company_id: C, name: "Plateau dépanneuse", type: "plateau", plate: "GH-219-PM", brand: "Renault", model: "Master", capacity: 1,
+      ct_expiry: isoDate(addDays(today, 150)), insurance_expiry: isoDate(addDays(today, 25)), next_service_date: isoDate(addDays(today, 90)), tachograph_expiry: isoDate(addDays(today, 500)), status: "disponible" },
+    { id: uid(6, 3), company_id: C, name: "Porte-voitures 4 places", type: "porte_voitures", plate: "EK-731-RT", brand: "Mercedes", model: "Actros", capacity: 4,
+      ct_expiry: isoDate(addDays(today, 260)), insurance_expiry: isoDate(addDays(today, 200)), next_service_date: isoDate(addDays(today, 12)), tachograph_expiry: isoDate(addDays(today, 30)), status: "en_mission" },
+  ];
+
+  // --- Véhicules VO -----------------------------------------------------------
+  const MODELS: [string, string, string, VehicleStock["energy"], VehicleStock["gearbox"], number][] = [
+    ["Renault", "Clio IV", "1.5 dCi 90 Intens", "diesel", "manuelle", 9800],
+    ["Peugeot", "308", "1.2 PureTech 130 Allure", "essence", "manuelle", 14500],
+    ["Volkswagen", "Golf VII", "1.6 TDI 115 Confortline", "diesel", "manuelle", 15200],
+    ["Citroën", "C3", "1.2 PureTech 83 Shine", "essence", "manuelle", 10900],
+    ["Dacia", "Sandero", "TCe 90 Stepway", "essence", "manuelle", 9500],
+    ["Toyota", "Yaris", "Hybride 116 Design", "hybride", "automatique", 16800],
+    ["Peugeot", "3008", "1.5 BlueHDi 130 GT Line", "diesel", "automatique", 23900],
+    ["Renault", "Captur", "TCe 100 Zen", "essence", "manuelle", 13900],
+    ["BMW", "Série 1", "118d 150 M Sport", "diesel", "automatique", 21500],
+    ["Audi", "A3 Sportback", "30 TFSI 110 S line", "essence", "automatique", 22900],
+    ["Mercedes", "Classe A", "180d 116 Progressive", "diesel", "automatique", 24500],
+    ["Fiat", "500", "1.2 69 Lounge", "essence", "manuelle", 8900],
+    ["Ford", "Fiesta", "1.0 EcoBoost 100 Titanium", "essence", "manuelle", 10500],
+    ["Skoda", "Octavia", "2.0 TDI 150 Style", "diesel", "automatique", 19900],
+    ["Tesla", "Model 3", "Standard Range Plus", "electrique", "automatique", 29900],
+    ["Kia", "Niro", "Hybride 141 Active", "hybride", "automatique", 19500],
+    ["Hyundai", "Tucson", "1.6 CRDi 136 Creative", "diesel", "automatique", 24900],
+    ["Opel", "Corsa", "1.2 75 Edition", "essence", "manuelle", 9900],
+    ["Nissan", "Qashqai", "1.3 DIG-T 140 N-Connecta", "essence", "manuelle", 19800],
+    ["Volvo", "XC40", "B3 163 Plus", "hybride", "automatique", 31900],
+    ["Mini", "Cooper", "136 Edition", "essence", "automatique", 17900],
+    ["Seat", "Leon", "1.5 TSI 130 FR", "essence", "manuelle", 17400],
+    ["Renault", "Mégane IV", "1.5 Blue dCi 115 Business", "diesel", "manuelle", 13800],
+    ["Peugeot", "208", "1.2 PureTech 100 Allure", "essence", "manuelle", 15900],
+    ["Citroën", "C5 Aircross", "1.5 BlueHDi 130 Feel", "diesel", "automatique", 21900],
+  ];
+  const COLORS = ["Gris platine", "Blanc nacré", "Noir", "Bleu cobalt", "Rouge flamme", "Gris foncé", "Blanc"];
+  const LETTERS = "ABCDEFGHJKLMNPRSTVWXYZ";
+  const plate = () =>
+    `${pick([...LETTERS])}${pick([...LETTERS])}-${int(100, 999)}-${pick([...LETTERS])}${pick([...LETTERS])}`;
+
+  // 15 en stock : [statut, jours depuis l'achat]
+  const stockPlan: [VehicleStock["status"], number | null][] = [
+    ["repere", null], ["repere", null],
+    ["achete", 4], ["achete", 9],
+    ["en_preparation", 12], ["en_preparation", 19], ["en_preparation", 26], ["en_preparation", 33],
+    ["en_vente", 21], ["en_vente", 38], ["en_vente", 47], ["en_vente", 68], ["en_vente", 74],
+    ["reserve", 29], ["reserve", 88],
+  ];
+  // 10 vendus : [jours depuis la vente, durée de stock]
+  const soldPlan: [number, number][] = [
+    [3, 24], [11, 41], [19, 33], [27, 52], [40, 18], [58, 36], [77, 45], [96, 29], [121, 61], [150, 22],
+  ];
+
+  const vehicles: VehicleStock[] = [];
+  const vehicleCosts: VehicleCost[] = [];
+  const COST_TEMPLATES: [VehicleCost["category"], string, number, number, number | null][] = [
+    ["transport", "Rapatriement plateau", 180, 420, null],
+    ["reparation", "Vidange + filtres", 140, 260, 0],
+    ["reparation", "Plaquettes et disques avant", 280, 520, 0],
+    ["carrosserie", "Reprise pare-chocs + peinture", 350, 900, 1],
+    ["pneumatiques", "4 pneus été", 320, 560, 0],
+    ["controle_technique", "Contrôle technique", 78, 89, 2],
+    ["nettoyage", "Préparation esthétique complète", 120, 220, 4],
+    ["administratif", "Carte grise + frais de dossier", 60, 280, null],
+  ];
+
+  const addVehicle = (
+    i: number,
+    status: VehicleStock["status"],
+    purchaseDaysAgo: number | null,
+    soldDaysAgo: number | null,
+  ) => {
+    const [make, model, version, energy, gearbox, basePrice] = MODELS[i % MODELS.length];
+    const year = int(2016, 2022);
+    const ageFactor = 1 - (2023 - year) * 0.06;
+    const sale = Math.round((basePrice * ageFactor) / 100) * 100;
+    const purchase = Math.round((sale * between(0.66, 0.78)) / 50) * 50;
+    const id = uid(7, i + 1);
+    const purchaseDate = purchaseDaysAgo !== null ? addDays(today, -purchaseDaysAgo) : null;
+    const soldDate = soldDaysAgo !== null ? addDays(today, -soldDaysAgo) : null;
+    const sold = status === "vendu" || status === "livre";
+
+    vehicles.push({
+      id,
+      company_id: C,
+      reference: `VO-${String(i + 1).padStart(4, "0")}`,
+      status,
+      status_changed_at: ts(soldDate ?? addDays(today, -(purchaseDaysAgo ?? int(1, 6)) + int(0, 3))),
+      make,
+      model,
+      version,
+      vin: `VF${int(1, 9)}${Array.from({ length: 14 }, () => pick([..."ABCDEFGHJKLMNPRSTUVWXYZ0123456789"])).join("")}`,
+      plate: plate(),
+      year,
+      mileage: int(18, 145) * 1000 + int(0, 999),
+      energy,
+      gearbox,
+      color: pick(COLORS),
+      purchase_date: purchaseDate ? isoDate(purchaseDate) : null,
+      purchase_price: status === "repere" ? null : purchase,
+      supplier_id: rand() < 0.4 ? suppliers[3].id : null,
+      vat_regime: "marge",
+      target_sale_price: sale,
+      sold_price: sold ? Math.round((sale * between(0.95, 1)) / 50) * 50 : null,
+      sold_at: soldDate ? isoDate(soldDate) : null,
+      // Acheteurs : surtout des particuliers de passage ; deux clients suivis dans le CRM
+      buyer_client_id: sold && i % 5 === 0 ? clients[6 + ((i / 5) % 2)].id : null,
+      created_at: ts(addDays(purchaseDate ?? today, -int(2, 10))),
+    });
+
+    // Frais : rien pour un véhicule seulement repéré ; davantage au fil de la préparation
+    if (status !== "repere" && purchaseDate) {
+      const n = status === "achete" ? 1 : int(2, 5);
+      const used = new Set<number>();
+      for (let k = 0; k < n; k++) {
+        let t = int(0, COST_TEMPLATES.length - 1);
+        while (used.has(t)) t = (t + 1) % COST_TEMPLATES.length;
+        used.add(t);
+        const [category, label, min, max, supplierIdx] = COST_TEMPLATES[t];
+        vehicleCosts.push({
+          id: uid(8, vehicleCosts.length + 1),
+          vehicle_id: id,
+          category,
+          label,
+          amount_ht: Math.round(between(min, max)),
+          supplier_id: supplierIdx !== null ? suppliers[supplierIdx].id : null,
+          cost_date: isoDate(addDays(purchaseDate, int(1, 10))),
+        });
+      }
+    }
+  };
+
+  stockPlan.forEach(([status, days], i) => addVehicle(i, status, days, null));
+  soldPlan.forEach(([soldAgo, stockDays], i) =>
+    addVehicle(stockPlan.length + i, soldAgo > 30 ? "livre" : "vendu", soldAgo + stockDays, soldAgo),
+  );
+
+  // --- Missions ---------------------------------------------------------------
+  const ROUTES: [CityKey, CityKey][] = [
+    ["lyon", "marseille"], ["paris", "lille"], ["nantes", "rennes"], ["bordeaux", "toulouse"],
+    ["lyon", "grenoble"], ["marseille", "nice"], ["lyon", "paris"], ["dijon", "strasbourg"],
+    ["saintEtienne", "lyon"], ["clermont", "lyon"], ["montpellier", "marseille"], ["annecy", "lyon"],
+    ["lille", "paris"], ["toulouse", "montpellier"], ["grenoble", "annecy"], ["lyon", "dijon"],
+    ["rennes", "nantes"], ["paris", "lyon"], ["nice", "marseille"], ["lyon", "clermont"],
+  ];
+  // [statut, décalage en jours de l'enlèvement, urgent]
+  const MISSION_PLAN: [Mission["status"], number, boolean][] = [
+    ["en_transit", 0, false], ["en_transit", -1, true], ["en_transit", 0, false],
+    ["enlevee", 0, false], ["enlevee", 0, true],
+    ["planifiee", 0, false], ["planifiee", 1, false], ["planifiee", 2, false], ["planifiee", -2, false],
+    ["confirmee", 3, false], ["confirmee", 5, true],
+    ["devis", 7, false], ["devis", 10, false],
+    ["livree", -1, false], ["livree", -2, false], ["livree", -3, false],
+    ["facturee", -6, false], ["facturee", -9, false], ["facturee", -12, false], ["facturee", -15, false],
+  ];
+  const VEHICLE_NAMES = ["Renault Clio", "Peugeot 208", "Citroën C3", "Volkswagen Polo", "Toyota Yaris", "Dacia Duster", "Renault Kangoo", "Peugeot Partner", "Ford Transit", "Fiat Ducato"];
+  const RATES: Record<Mission["transport_type"], [number, number, number]> = {
+    plateau: [60, 1.1, 120],
+    porte_voitures: [80, 0.85, 150],
+    chauffeur: [40, 0.65, 90],
+  };
+
+  const missions: Mission[] = [];
+  const missionVehicles: MissionVehicle[] = [];
+  const startNumber = 105;
+
+  MISSION_PLAN.forEach(([status, dayOffset, urgent], i) => {
+    const [from, to] = ROUTES[i];
+    const A = CITIES[from];
+    const B = CITIES[to];
+    const km = distanceKm(from, to);
+    const type: Mission["transport_type"] = i % 5 === 0 ? "plateau" : i % 4 === 0 ? "chauffeur" : "porte_voitures";
+    const count = type === "porte_voitures" ? int(1, 4) : 1;
+    const [base, perKm, min] = RATES[type];
+    let price = Math.max(min, base + perKm * km) * (1 + (count - 1) * 0.85);
+    if (urgent) price *= 1.25;
+    price = Math.round(price / 5) * 5;
+
+    const pickupDay = addDays(today, dayOffset);
+    const hours = Math.max(2, Math.round(km / 70) + 1);
+    const active = ["confirmee", "planifiee", "enlevee", "en_transit"].includes(status);
+    // Seules les missions prévues dans le passé (#106, #113) restent en retard.
+    let pickupAt = at(pickupDay, 7 + (i % 4) * 2, i % 2 ? 30 : 0);
+    let deliveryAt = new Date(new Date(pickupAt).getTime() + hours * 3_600_000).toISOString();
+    if (active && dayOffset === 0) {
+      // Missions du jour : enlèvement ce matin (ou bientôt), livraison à venir.
+      const started = status === "enlevee" || status === "en_transit";
+      pickupAt = new Date(today.getTime() + (started ? -int(1, 4) : int(1, 3)) * 3_600_000).toISOString();
+      deliveryAt = new Date(Math.max(new Date(pickupAt).getTime() + hours * 3_600_000, today.getTime() + int(2, 5) * 3_600_000)).toISOString();
+    }
+    const started = ["enlevee", "en_transit", "livree", "facturee"].includes(status);
+    const done = ["livree", "facturee"].includes(status);
+    const assigned = !["devis", "confirmee"].includes(status) || i === 9;
+    const driver = assigned ? drivers[i % 3] : null;
+    const truck = assigned && type !== "chauffeur" ? (type === "plateau" ? trucks[1] : trucks[i % 2 === 0 ? 0 : 2]) : null;
+
+    // Position en direct : entre le départ et l'arrivée pour les missions en cours
+    let currentLat: number | null = null;
+    let currentLng: number | null = null;
+    if (status === "en_transit" || status === "enlevee") {
+      const t = status === "enlevee" ? 0.08 : 0.35 + rand() * 0.4;
+      currentLat = A.lat + (B.lat - A.lat) * t;
+      currentLng = A.lng + (B.lng - A.lng) * t;
+    }
+
+    const plannedDelivery = deliveryAt;
+
+    const id = uid(9, i + 1);
+    const client = weightedClient();
+    missions.push({
+      id,
+      company_id: C,
+      number: startNumber + i,
+      status,
+      status_changed_at: done ? new Date(new Date(deliveryAt).getTime() + 3_600_000).toISOString() : ts(addDays(pickupDay, -1)),
+      client_id: client.id,
+      vehicle_stock_id: i === 2 ? vehicles[3].id : null,
+      transport_type: type,
+      is_urgent: urgent,
+      pickup_address: `${A.street}, ${A.cp} ${A.name}`,
+      pickup_city: A.name,
+      pickup_lat: A.lat,
+      pickup_lng: A.lng,
+      delivery_address: `${B.street}, ${B.cp} ${B.name}`,
+      delivery_city: B.name,
+      delivery_lat: B.lat,
+      delivery_lng: B.lng,
+      planned_pickup_at: pickupAt,
+      planned_delivery_at: plannedDelivery,
+      picked_up_at: started ? pickupAt : null,
+      delivered_at: done ? deliveryAt : null,
+      driver_id: driver?.id ?? null,
+      truck_id: truck?.id ?? null,
+      distance_km: km,
+      price_ht: price,
+      current_lat: currentLat,
+      current_lng: currentLng,
+      tracking_token: uid(10, i + 1),
+      created_at: ts(addDays(pickupDay, -int(2, 9))),
+    });
+    for (let v = 0; v < count; v++) {
+      const [make, ...model] = pick(VEHICLE_NAMES).split(" ");
+      missionVehicles.push({
+        id: uid(11, missionVehicles.length + 1),
+        mission_id: id,
+        make,
+        model: model.join(" "),
+        plate: plate(),
+        is_rolling: rand() > 0.1,
+      });
+    }
+  });
+
+  // --- Factures (12 mois) -----------------------------------------------------
+  const invoices: Invoice[] = [];
+  const seqByYear = new Map<number, number>();
+  const nextNumber = (d: Date) => {
+    const y = d.getUTCFullYear();
+    const n = (seqByYear.get(y) ?? 0) + 1;
+    seqByYear.set(y, n);
+    return `F-${y}-${String(n).padStart(4, "0")}`;
+  };
+  const pushInvoice = (
+    kind: Invoice["kind"],
+    issue: Date,
+    ht: number,
+    clientId: string | null,
+    extra: Partial<Invoice> = {},
+  ) => {
+    const vat = kind === "vente_vo" ? 0 : round2(ht * 0.2);
+    const due = addDays(issue, 30);
+    const ageDays = Math.round((today.getTime() - issue.getTime()) / DAY);
+    // Factures échues payées, récentes envoyées (les retards sont posés plus bas).
+    // Ventes VO : réglées comptant à la livraison.
+    const status: Invoice["status"] = kind === "vente_vo" || ageDays > 30 ? "payee" : "envoyee";
+    const ttc = round2(ht + vat);
+    invoices.push({
+      id: uid(12, invoices.length + 1),
+      company_id: C,
+      number: null,
+      kind,
+      status,
+      vat_regime: kind === "vente_vo" ? "marge" : "normal",
+      client_id: clientId,
+      mission_id: null,
+      vehicle_id: null,
+      issue_date: isoDate(issue),
+      due_date: isoDate(due),
+      total_ht: round2(ht),
+      total_vat: vat,
+      total_ttc: ttc,
+      amount_paid: status === "payee" ? ttc : 0,
+      paid_at: status === "payee" ? isoDate(addDays(issue, int(8, 40))) : null,
+      ...extra,
+    });
+  };
+
+  // Historique transport : croissance progressive + saisonnalité
+  for (let m = 11; m >= 0; m--) {
+    const monthStart = new Date(Date.UTC(today.getUTCFullYear(), today.getUTCMonth() - m, 1));
+    const daysInMonth = m === 0 ? today.getUTCDate() : new Date(Date.UTC(monthStart.getUTCFullYear(), monthStart.getUTCMonth() + 1, 0)).getUTCDate();
+    const season = 1 + 0.12 * Math.sin(((monthStart.getUTCMonth() + 2) / 12) * 2 * Math.PI);
+    const target = (31_000 + (11 - m) * 1_500) * season * (daysInMonth / 30);
+    let total = 0;
+    while (total < target) {
+      const ht = Math.round(between(380, 2600) / 5) * 5;
+      total += ht;
+      const day = int(1, daysInMonth);
+      pushInvoice("transport", new Date(Date.UTC(monthStart.getUTCFullYear(), monthStart.getUTCMonth(), day)), ht, weightedClient().id);
+    }
+  }
+  // Factures des missions facturées (liées)
+  missions
+    .filter((m) => m.status === "facturee")
+    .forEach((m) => pushInvoice("transport", new Date(m.delivered_at!), m.price_ht!, m.client_id, { mission_id: m.id }));
+
+  // Ventes VO : véhicules vendus + ventes plus anciennes (avant la période du stock)
+  vehicles
+    .filter((v) => v.sold_at)
+    .forEach((v) =>
+      pushInvoice("vente_vo", new Date(v.sold_at!), v.sold_price!, v.buyer_client_id, { vehicle_id: v.id }),
+    );
+  // Ventes plus anciennes à des particuliers non suivis dans le CRM (client_id nul)
+  for (let m = 11; m >= 1; m--) {
+    const n = m >= 5 ? int(3, 5) : int(1, 2);
+    for (let k = 0; k < n; k++) {
+      const d = new Date(Date.UTC(today.getUTCFullYear(), today.getUTCMonth() - m, int(1, 28)));
+      pushInvoice("vente_vo", d, Math.round(between(8500, 26000) / 100) * 100, null);
+    }
+  }
+
+  // Numérotation chronologique (sans trou)
+  invoices.sort((a, b) => a.issue_date.localeCompare(b.issue_date));
+  invoices.forEach((inv) => (inv.number = nextNumber(new Date(inv.issue_date))));
+  // Quatre factures de transport impayées (échues depuis 8 à 40 jours)
+  const ageOf = (i: Invoice) => Math.round((today.getTime() - new Date(i.issue_date).getTime()) / DAY);
+  [38, 47, 55, 70].forEach((target) => {
+    const inv = invoices
+      .filter((i) => i.kind === "transport" && i.status === "payee")
+      .sort((a, b) => Math.abs(ageOf(a) - target) - Math.abs(ageOf(b) - target))[0];
+    if (inv) Object.assign(inv, { status: "en_retard", amount_paid: 0, paid_at: null });
+  });
+
+  // --- Fil d'activité ---------------------------------------------------------
+  const activity: ActivityItem[] = [];
+  const pushActivity = (minutesAgo: number, item: Omit<ActivityItem, "id" | "created_at">) =>
+    activity.push({
+      id: uid(13, activity.length + 1),
+      created_at: new Date(today.getTime() - minutesAgo * 60_000).toISOString(),
+      ...item,
+    });
+  const mBy = (status: Mission["status"]) => missions.filter((m) => m.status === status);
+  const soldRecent = vehicles.filter((v) => v.status === "vendu").sort((a, b) => b.sold_at!.localeCompare(a.sold_at!));
+  const costsOf = (id: string) => vehicleCosts.filter((c) => c.vehicle_id === id).reduce((s, c) => s + c.amount_ht, 0);
+
+  pushActivity(4, { type: "mission_status", entity_type: "mission", entity_id: mBy("en_transit")[0].id, title: `Mission #${mBy("en_transit")[0].number} en transit`, amount: null, tone: "transport" });
+  pushActivity(18, { type: "mission_status", entity_type: "mission", entity_id: mBy("livree")[0].id, title: `Mission #${mBy("livree")[0].number} livrée`, amount: mBy("livree")[0].price_ht, tone: "success" });
+  pushActivity(47, { type: "vehicle_status", entity_type: "vehicle", entity_id: soldRecent[0].id, title: `${soldRecent[0].make} ${soldRecent[0].model} vendue`, amount: soldRecent[0].sold_price! - soldRecent[0].purchase_price! - costsOf(soldRecent[0].id), tone: "success" });
+  pushActivity(95, { type: "mission_status", entity_type: "mission", entity_id: mBy("enlevee")[0].id, title: `Mission #${mBy("enlevee")[0].number} enlevée`, amount: null, tone: "transport" });
+  pushActivity(160, { type: "invoice_paid", entity_type: "invoice", entity_id: invoices[invoices.length - 40].id, title: `Facture ${invoices[invoices.length - 40].number} réglée`, amount: invoices[invoices.length - 40].total_ttc, tone: "success" });
+  pushActivity(240, { type: "vehicle_status", entity_type: "vehicle", entity_id: vehicles[8].id, title: `${vehicles[8].make} ${vehicles[8].model} → en vente`, amount: null, tone: "vo" });
+  pushActivity(390, { type: "mission_status", entity_type: "mission", entity_id: mBy("confirmee")[0].id, title: `Mission #${mBy("confirmee")[0].number} confirmée`, amount: null, tone: "transport" });
+  pushActivity(620, { type: "vehicle_status", entity_type: "vehicle", entity_id: vehicles[2].id, title: `${vehicles[2].make} ${vehicles[2].model} achetée`, amount: null, tone: "vo" });
+  pushActivity(1300, { type: "mission_status", entity_type: "mission", entity_id: mBy("livree")[1].id, title: `Mission #${mBy("livree")[1].number} livrée`, amount: mBy("livree")[1].price_ht, tone: "success" });
+  pushActivity(1500, { type: "vehicle_status", entity_type: "vehicle", entity_id: soldRecent[1].id, title: `${soldRecent[1].make} ${soldRecent[1].model} vendue`, amount: soldRecent[1].sold_price! - soldRecent[1].purchase_price! - costsOf(soldRecent[1].id), tone: "success" });
+  pushActivity(2100, { type: "mission_status", entity_type: "mission", entity_id: mBy("annulee")[0]?.id ?? mBy("devis")[0].id, title: `Nouvelle demande de devis Lyon → Dijon`, amount: null, tone: "neutral" });
+
+  return { company, profiles, clients, suppliers, drivers, trucks, missions, missionVehicles, vehicles, vehicleCosts, invoices, activity };
+}

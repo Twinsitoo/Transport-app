@@ -1,8 +1,6 @@
 import { Suspense } from "react";
 import { Shimmer } from "@/components/glass";
-import { SetupNotice } from "@/components/layout/setup-notice";
 import { requireRole } from "@/lib/auth/session";
-import { isSupabaseConfigured } from "@/lib/supabase/env";
 
 /** Espace chauffeur : réservé au rôle chauffeur (et à l'admin pour contrôle). */
 async function DriverGate({ children }: { children: React.ReactNode }) {
@@ -11,7 +9,6 @@ async function DriverGate({ children }: { children: React.ReactNode }) {
 }
 
 export default function ChauffeurLayout({ children }: { children: React.ReactNode }) {
-  if (!isSupabaseConfigured) return <SetupNotice />;
   return (
     <Suspense
       fallback={

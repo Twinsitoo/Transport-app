@@ -14,6 +14,7 @@ export const MISSION_STATUS = {
   en_transit: { label: "En transit", tone: "cyan" },
   livree: { label: "Livrée", tone: "green" },
   facturee: { label: "Facturée", tone: "pink" },
+  annulee: { label: "Annulée", tone: "red" },
 } as const satisfies Record<string, StatusDef>;
 
 export const VEHICLE_STATUS = {

@@ -1,9 +1,12 @@
 import "server-only";
+import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { cache } from "react";
+import { DEMO_ROLE_COOKIE } from "@/lib/demo/constants";
+import { getDemoDataset } from "@/lib/demo/store";
 import { createClient } from "@/lib/supabase/server";
 import { isSupabaseConfigured } from "@/lib/supabase/env";
-import { hasRole, ROLE_HOME, type Role } from "./roles";
+import { hasRole, ROLE_HOME, ROLES, type Role } from "./roles";
 import { rolesForPath } from "./route-access";
 
 export type SessionUser = {
@@ -21,7 +24,7 @@ export type SessionUser = {
  * Redirige vers la déconnexion si le compte est désactivé ou sans profil.
  */
 export const getCurrentUser = cache(async (): Promise<SessionUser | null> => {
-  if (!isSupabaseConfigured) return null;
+  if (!isSupabaseConfigured) return getDemoUser();
   const supabase = await createClient();
 
   const { data: claims } = await supabase.auth.getClaims();
@@ -48,6 +51,23 @@ export const getCurrentUser = cache(async (): Promise<SessionUser | null> => {
     companyName: company?.name ?? "",
   };
 });
+
+/** Mode démo : utilisateur simulé, rôle choisi via le cookie demo_role (admin par défaut). */
+async function getDemoUser(): Promise<SessionUser> {
+  const store = await cookies();
+  const raw = store.get(DEMO_ROLE_COOKIE)?.value as Role | undefined;
+  const role: Role = raw && ROLES.includes(raw) ? raw : "admin";
+  const { profiles, company } = await getDemoDataset();
+  const profile = profiles.find((p) => p.role === role) ?? profiles[0];
+  return {
+    id: profile.id,
+    email: profile.email,
+    fullName: profile.full_name,
+    role,
+    companyId: company.id,
+    companyName: company.name,
+  };
+}
 
 /** Exige une session ; sinon redirige vers /login. */
 export async function requireUser(): Promise<SessionUser> {

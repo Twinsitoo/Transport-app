@@ -1,7 +1,9 @@
 "use server";
 
-import { headers } from "next/headers";
+import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
+import { DEMO_ROLE_COOKIE } from "@/lib/demo/constants";
+import { isDemoMode } from "@/lib/demo/store";
 import { createClient } from "@/lib/supabase/server";
 
 export type AuthFormState = { error?: string; success?: string } | undefined;
@@ -59,6 +61,10 @@ export async function updatePassword(_prev: AuthFormState, formData: FormData): 
 }
 
 export async function signOut() {
+  if (isDemoMode) {
+    (await cookies()).delete(DEMO_ROLE_COOKIE);
+    redirect("/dashboard");
+  }
   const supabase = await createClient();
   await supabase.auth.signOut();
   redirect("/login");

@@ -21,13 +21,35 @@ npm run dev
 
 L'application est disponible sur http://localhost:3000 (redirection vers `/dashboard`).
 
+### Mode démo
+
+Tant que `NEXT_PUBLIC_SUPABASE_URL` / `NEXT_PUBLIC_SUPABASE_ANON_KEY` ne sont pas renseignées,
+l'application tourne en **mode démo** :
+
+- pas de connexion, utilisateur administrateur simulé ;
+- données d'exemple réalistes générées à la volée (`src/lib/demo/dataset.ts`) : 8 clients,
+  5 fournisseurs, 3 chauffeurs, 3 porteurs, 20 missions, 25 véhicules (15 en stock, 10 vendus),
+  12 mois de factures — dates relatives au jour courant ;
+- le badge **Mode démo** (barre du haut) permet de visiter l'app avec chaque rôle ;
+- rien n'est enregistré.
+
+Le mode démo se désactive automatiquement dès que Supabase est configuré.
+
+### Base de données
+
+```bash
+npm run db:check     # rejoue les migrations dans un Postgres embarqué + tests RLS
+npx supabase db push --db-url "$SUPABASE_DB_URL"   # applique les migrations
+npm run users:test   # crée les comptes de test (après création du compte admin)
+```
+
 ## Avancement
 
 | # | Module | Statut |
 |---|--------|--------|
 | 1 | Design system et layout | ✅ |
-| 2 | Auth et rôles | ⏳ |
-| 3 | Dashboard | ⏳ |
+| 2 | Auth et rôles | ✅ (à brancher sur Supabase) |
+| 3 | Dashboard | ✅ |
 | 4 | Transport / convoyage | ⏳ |
 | 5 | Véhicules d'occasion | ⏳ |
 | 6 | Facturation | ⏳ |
