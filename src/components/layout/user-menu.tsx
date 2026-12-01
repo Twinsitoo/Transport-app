@@ -11,9 +11,11 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { startTransition } from "react";
+import { signOut } from "@/lib/auth/actions";
 import { ROLE_LABELS, type Role } from "@/lib/auth/roles";
 
-export type CurrentUser = { fullName: string; email: string; role: Role };
+export type CurrentUser = { fullName: string; email: string; role: Role; companyName?: string };
 
 function initials(name: string) {
   return name
@@ -44,6 +46,9 @@ export function UserMenu({ user }: { user: CurrentUser }) {
           <DropdownMenuLabel>
             <span className="block text-sm font-medium text-foreground">{user.fullName}</span>
             <span className="block text-xs font-normal">{user.email}</span>
+            {user.companyName && (
+              <span className="mt-1 block text-[11px] font-normal text-muted-foreground/80">{user.companyName}</span>
+            )}
           </DropdownMenuLabel>
         </DropdownMenuGroup>
         <DropdownMenuSeparator />
@@ -54,7 +59,7 @@ export function UserMenu({ user }: { user: CurrentUser }) {
           <Settings /> Paramètres
         </DropdownMenuItem>
         <DropdownMenuSeparator />
-        <DropdownMenuItem variant="destructive">
+        <DropdownMenuItem variant="destructive" onClick={() => startTransition(() => signOut())}>
           <LogOut /> Se déconnecter
         </DropdownMenuItem>
       </DropdownMenuContent>

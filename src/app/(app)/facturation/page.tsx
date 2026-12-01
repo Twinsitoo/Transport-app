@@ -1,9 +1,11 @@
 import { Receipt } from "lucide-react";
 import { ModulePlaceholder } from "@/components/glass";
+import { requireRoute } from "@/lib/auth/session";
 
 export const metadata = { title: "Facturation" };
 
-export default function Page() {
+export default async function Page() {
+  await requireRoute("/facturation");
   return (
     <ModulePlaceholder
       title="Facturation"

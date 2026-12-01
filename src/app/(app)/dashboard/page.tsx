@@ -11,6 +11,7 @@ import {
 } from "lucide-react";
 import { GlassCard, GlassCardHeader, KpiCard, PageHeader, StatusBadge } from "@/components/glass";
 import { Button } from "@/components/ui/button";
+import { requireRoute } from "@/lib/auth/session";
 import { formatEuro } from "@/lib/format";
 import { INVOICE_STATUS, MISSION_STATUS, VEHICLE_STATUS } from "@/lib/status";
 
@@ -36,13 +37,15 @@ const recent = [
   { id: "#121", route: "Bordeaux → Toulouse", client: "M. Petit", status: "enlevee" as const },
 ];
 
-export default function DashboardPage() {
+export default async function DashboardPage() {
+  const user = await requireRoute("/dashboard");
+  const firstName = user.fullName.split(" ")[0];
   return (
     <>
       <PageHeader
         title={
           <>
-            Bonjour, <span className="text-gradient">Admin</span>
+            Bonjour, <span className="text-gradient">{firstName}</span>
           </>
         }
         description="Vue d'ensemble de l'activité transport et véhicules d'occasion."

@@ -1,9 +1,11 @@
 import { IdCard } from "lucide-react";
 import { ModulePlaceholder } from "@/components/glass";
+import { requireRoute } from "@/lib/auth/session";
 
 export const metadata = { title: "Chauffeurs" };
 
-export default function Page() {
+export default async function Page() {
+  await requireRoute("/chauffeurs");
   return (
     <ModulePlaceholder
       title="Chauffeurs"

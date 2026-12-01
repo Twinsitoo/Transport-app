@@ -1,9 +1,11 @@
 import { Inbox } from "lucide-react";
 import { ModulePlaceholder } from "@/components/glass";
+import { requireRoute } from "@/lib/auth/session";
 
 export const metadata = { title: "Demandes de transport" };
 
-export default function Page() {
+export default async function Page() {
+  await requireRoute("/transport/demandes");
   return (
     <ModulePlaceholder
       title="Demandes de transport"

@@ -1,9 +1,11 @@
 import { Workflow } from "lucide-react";
 import { ModulePlaceholder } from "@/components/glass";
+import { requireRoute } from "@/lib/auth/session";
 
 export const metadata = { title: "Centre d'automatisations" };
 
-export default function Page() {
+export default async function Page() {
+  await requireRoute("/automatisations");
   return (
     <ModulePlaceholder
       title="Centre d'automatisations"

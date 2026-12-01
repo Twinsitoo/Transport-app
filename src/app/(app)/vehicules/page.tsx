@@ -1,9 +1,11 @@
 import { CarFront } from "lucide-react";
 import { ModulePlaceholder } from "@/components/glass";
+import { requireRoute } from "@/lib/auth/session";
 
 export const metadata = { title: "Stock VO" };
 
-export default function Page() {
+export default async function Page() {
+  await requireRoute("/vehicules");
   return (
     <ModulePlaceholder
       title="Stock VO"
