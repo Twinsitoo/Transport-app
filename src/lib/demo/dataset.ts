@@ -14,6 +14,10 @@ import type {
   Driver,
   DocumentRow,
   DriverAbsence,
+  InvoiceLine,
+  Payment,
+  Quote,
+  QuoteLine,
   VehiclePhoto,
   RequestStatus,
   TransportRequest,
@@ -33,6 +37,10 @@ export type DemoDataset = {
   requests: TransportRequest[];
   absences: DriverAbsence[];
   vehiclePhotos: VehiclePhoto[];
+  invoiceLines: InvoiceLine[];
+  payments: Payment[];
+  quotes: Quote[];
+  quoteLines: QuoteLine[];
   documents: DocumentRow[];
   profiles: Profile[];
   clients: Client[];
@@ -137,6 +145,20 @@ export function buildDemoDataset(today: Date): DemoDataset {
     email: "contact@exemple-convoyage.fr",
     iban: "FR76 3000 4000 0500 0012 3456 789",
     dormant_stock_days: 60,
+    legal_form: "SAS",
+    share_capital: 20000,
+    rcs: "RCS Lyon 912 345 678",
+    ape_code: "4941B",
+    bic: "AGRIFRPP",
+    bank_name: "Banque Exemple",
+    website: null,
+    legal_mentions: null,
+    payment_terms_days: 30,
+    late_penalty_rate: 10,
+    default_vat_rate: 20,
+    invoice_prefix: "F",
+    quote_prefix: "D",
+    logo_path: null,
   };
 
   const profiles: Profile[] = [
@@ -496,6 +518,8 @@ export function buildDemoDataset(today: Date): DemoDataset {
     seqByYear.set(y, n);
     return `F-${y}-${String(n).padStart(4, "0")}`;
   };
+  const payDate = (issue: Date, delay: number, kind: Invoice["kind"]) =>
+    kind === "vente_vo" ? isoDate(issue) : isoDate(new Date(Math.min(addDays(issue, delay).getTime(), today.getTime())));
   const pushInvoice = (
     kind: Invoice["kind"],
     issue: Date,
@@ -526,7 +550,8 @@ export function buildDemoDataset(today: Date): DemoDataset {
       total_vat: vat,
       total_ttc: ttc,
       amount_paid: status === "payee" ? ttc : 0,
-      paid_at: status === "payee" ? isoDate(addDays(issue, int(8, 40))) : null,
+      // Jamais dans le futur ; vente VO réglée à la livraison (même nombre de tirages aléatoires)
+      paid_at: status === "payee" ? payDate(issue, int(8, 40), kind) : null,
       ...extra,
     });
   };
@@ -575,6 +600,46 @@ export function buildDemoDataset(today: Date): DemoDataset {
       .filter((i) => i.kind === "transport" && i.status === "payee")
       .sort((a, b) => Math.abs(ageOf(a) - target) - Math.abs(ageOf(b) - target))[0];
     if (inv) Object.assign(inv, { status: "en_retard", amount_paid: 0, paid_at: null });
+  });
+
+  // --- Lignes de facture, paiements, devis (sans tirage aléatoire : n'altère pas le reste) ---
+  const invoiceLines: InvoiceLine[] = [];
+  const payments: Payment[] = [];
+  const TRANSPORT_LABELS = ["Transport de véhicule par porte-voitures", "Convoyage de véhicule", "Transport sur plateau", "Transport de véhicules de flotte"];
+  invoices.forEach((inv, i) => {
+    inv.created_at = `${inv.issue_date}T09:00:00.000Z`;
+    inv.sent_at = `${inv.issue_date}T10:00:00.000Z`;
+    const mission = inv.mission_id ? missions.find((m) => m.id === inv.mission_id) : null;
+    const vehicle = inv.vehicle_id ? vehicles.find((v) => v.id === inv.vehicle_id) : null;
+    const label =
+      inv.kind === "vente_vo"
+        ? vehicle
+          ? `Véhicule d'occasion ${vehicle.make} ${vehicle.model} — ${vehicle.plate}`
+          : "Véhicule d'occasion"
+        : mission
+          ? `Transport mission #${mission.number} — ${mission.pickup_city} → ${mission.delivery_city}`
+          : TRANSPORT_LABELS[i % TRANSPORT_LABELS.length];
+    invoiceLines.push({
+      id: uid(16, i + 1),
+      invoice_id: inv.id,
+      position: 0,
+      label,
+      description: null,
+      quantity: 1,
+      unit_price_ht: inv.total_ht,
+      vat_rate: inv.kind === "vente_vo" ? 0 : 20,
+      total_ht: inv.total_ht,
+    });
+    if (inv.status === "payee" && inv.paid_at) {
+      payments.push({
+        id: uid(17, payments.length + 1),
+        invoice_id: inv.id,
+        amount: inv.total_ttc,
+        method: inv.kind === "vente_vo" ? "virement" : i % 3 === 0 ? "cheque" : "virement",
+        paid_at: inv.paid_at,
+        reference: null,
+      });
+    }
   });
 
   // --- Fil d'activité ---------------------------------------------------------
@@ -661,5 +726,91 @@ export function buildDemoDataset(today: Date): DemoDataset {
     { id: uid(15, 1), driver_id: drivers[2].id, start_date: isoDate(addDays(today, 3)), end_date: isoDate(addDays(today, 7)), reason: "conges" },
   ];
 
-  return { company, pricingRules, requests, absences, vehiclePhotos: [], documents: [], profiles, clients, suppliers, drivers, trucks, missions, missionVehicles, vehicles, vehicleCosts, invoices, activity };
+  // Missions livrées : facture brouillon créée à la livraison (comme le trigger SQL)
+  missions
+    .filter((m) => m.status === "livree" && m.price_ht !== null)
+    .forEach((m, i) => {
+      const id = uid(20, i + 1);
+      const ht = m.price_ht!;
+      const vat = round2(ht * 0.2);
+      const issue = (m.delivered_at ?? today.toISOString()).slice(0, 10);
+      invoices.push({
+        id,
+        company_id: C,
+        number: null,
+        kind: "transport",
+        status: "brouillon",
+        vat_regime: "normal",
+        client_id: m.client_id,
+        mission_id: m.id,
+        vehicle_id: null,
+        issue_date: issue,
+        due_date: isoDate(addDays(new Date(issue), 30)),
+        total_ht: ht,
+        total_vat: vat,
+        total_ttc: round2(ht + vat),
+        amount_paid: 0,
+        paid_at: null,
+        notes: "Facture générée automatiquement à la livraison.",
+        created_at: m.delivered_at ?? today.toISOString(),
+      });
+      invoiceLines.push({
+        id: uid(21, i + 1),
+        invoice_id: id,
+        position: 0,
+        label: `Transport mission #${m.number} — ${m.pickup_city} → ${m.delivery_city}`,
+        description: null,
+        quantity: 1,
+        unit_price_ht: ht,
+        vat_rate: 20,
+        total_ht: ht,
+      });
+    });
+
+  const quotes: Quote[] = [];
+  const quoteLines: QuoteLine[] = [];
+  let quoteSeq = 0;
+  requests
+    .filter((r) => ["devis_envoye", "acceptee", "refusee", "nouvelle"].includes(r.status))
+    .slice(0, 6)
+    .forEach((r, i) => {
+      const status: Quote["status"] =
+        r.status === "acceptee" ? "accepte" : r.status === "refusee" ? "refuse" : r.status === "devis_envoye" ? "envoye" : "brouillon";
+      const issue = r.created_at.slice(0, 10);
+      const ht = r.computed_price_ht ?? 0;
+      const vat = round2(ht * 0.2);
+      const id = uid(18, i + 1);
+      quotes.push({
+        id,
+        company_id: C,
+        number: status === "brouillon" ? null : `D-${issue.slice(0, 4)}-${String(++quoteSeq).padStart(4, "0")}`,
+        status,
+        client_id: r.client_id,
+        request_id: r.id,
+        mission_id: null,
+        issue_date: issue,
+        valid_until: isoDate(addDays(new Date(issue), 30)),
+        total_ht: ht,
+        total_vat: vat,
+        total_ttc: round2(ht + vat),
+        notes: r.client_id ? null : [r.contact_name, r.contact_company, r.contact_email].filter(Boolean).join(" · "),
+        sent_at: status === "brouillon" ? null : r.created_at,
+        accepted_at: status === "accepte" ? r.created_at : null,
+        created_at: r.created_at,
+      });
+      const city = (a: string) => a.match(/\d{5}\s+(.+)$/)?.[1] ?? a;
+      quoteLines.push({
+        id: uid(19, i + 1),
+        quote_id: id,
+        position: 0,
+        label: `Transport ${city(r.pickup_address)} → ${city(r.delivery_address)} (${r.vehicles_count} véhicule${r.vehicles_count > 1 ? "s" : ""})`,
+        description: r.vehicles_description,
+        quantity: 1,
+        unit_price_ht: ht,
+        vat_rate: 20,
+        total_ht: ht,
+      });
+    });
+
+  return { company, pricingRules, requests, absences, vehiclePhotos: [], documents: [], invoiceLines, payments, quotes, quoteLines, profiles, clients, suppliers, drivers, trucks, missions, missionVehicles, vehicles, vehicleCosts, invoices, activity };
 }

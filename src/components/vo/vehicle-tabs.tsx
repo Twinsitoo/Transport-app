@@ -6,8 +6,8 @@ import { cn } from "@/lib/utils";
 export type TabDef = { id: string; label: string; count?: number; content: React.ReactNode };
 
 /** Onglets de la fiche véhicule (contenu rendu côté serveur, simplement affiché/masqué). */
-export function VehicleTabs({ tabs }: { tabs: TabDef[] }) {
-  const [active, setActive] = useState(tabs[0]?.id);
+export function VehicleTabs({ tabs, initial }: { tabs: TabDef[]; initial?: string }) {
+  const [active, setActive] = useState(initial && tabs.some((t) => t.id === initial) ? initial : tabs[0]?.id);
   return (
     <div>
       <div role="tablist" aria-label="Sections de la fiche" className="mb-4 flex gap-1 overflow-x-auto rounded-xl bg-foreground/[0.04] p-1 ring-1 ring-border">

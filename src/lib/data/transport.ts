@@ -497,6 +497,48 @@ export async function patchMission(id: string, patch: MissionPatch): Promise<Mis
         m.status_changed_at = now;
         if (patch.status === "enlevee" && !m.picked_up_at) m.picked_up_at = now;
         if (patch.status === "livree" && !m.delivered_at) m.delivered_at = now;
+        // Même comportement que le trigger SQL create_invoice_on_delivery : facture brouillon
+        if (
+          patch.status === "livree" &&
+          m.price_ht !== null &&
+          !ds.invoices.some((i) => i.mission_id === id && i.status !== "annulee")
+        ) {
+          const invoiceId = demoId();
+          const terms = ds.company.payment_terms_days ?? 30;
+          const ht = m.price_ht;
+          const vat = Math.round(ht * 20) / 100;
+          ds.invoices.push({
+            id: invoiceId,
+            company_id: ds.company.id,
+            number: null,
+            kind: "transport",
+            status: "brouillon",
+            vat_regime: "normal",
+            client_id: m.client_id,
+            mission_id: id,
+            vehicle_id: null,
+            issue_date: now.slice(0, 10),
+            due_date: new Date(Date.now() + terms * 86_400_000).toISOString().slice(0, 10),
+            total_ht: ht,
+            total_vat: vat,
+            total_ttc: Math.round((ht + vat) * 100) / 100,
+            amount_paid: 0,
+            paid_at: null,
+            notes: "Facture générée automatiquement à la livraison.",
+            created_at: now,
+          });
+          ds.invoiceLines.push({
+            id: demoId(),
+            invoice_id: invoiceId,
+            position: 0,
+            label: `Transport mission #${m.number} — ${m.pickup_city ?? m.pickup_address} → ${m.delivery_city ?? m.delivery_address}`,
+            description: null,
+            quantity: 1,
+            unit_price_ht: ht,
+            vat_rate: 20,
+            total_ht: ht,
+          });
+        }
         // Même comportement que le trigger SQL du fil d'activité
         ds.activity.unshift({
           id: demoId(),

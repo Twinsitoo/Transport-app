@@ -32,6 +32,7 @@ export const INVOICE_STATUS = {
   envoyee: { label: "Envoyée", tone: "blue" },
   payee: { label: "Payée", tone: "green" },
   en_retard: { label: "En retard", tone: "red" },
+  annulee: { label: "Annulée", tone: "slate" },
 } as const satisfies Record<string, StatusDef>;
 
 export const QUOTE_STATUS = {

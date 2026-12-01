@@ -8,7 +8,9 @@ import { MissionsMapLazy } from "@/components/map/missions-map-lazy";
 import { AssignPanel } from "@/components/transport/assign-panel";
 import { isLate } from "@/components/transport/mission-card";
 import { StatusStepper } from "@/components/transport/status-stepper";
+import { LinkedInvoices } from "@/components/billing/linked-invoice";
 import { requireRoute } from "@/lib/auth/session";
+import { listInvoices } from "@/lib/data/billing";
 import { getMission, getTransportLookups } from "@/lib/data/transport";
 import { formatDateTime, formatEuro } from "@/lib/format";
 import { TRANSPORT_TYPE_LABELS } from "@/lib/pricing";
@@ -80,7 +82,7 @@ function Stop({
 async function MissionDetailView({ params }: { params: Promise<{ id: string }> }) {
   await requireRoute("/transport/missions");
   const { id } = await params;
-  const [m, lookups] = await Promise.all([getMission(id), getTransportLookups()]);
+  const [m, lookups, allInvoices] = await Promise.all([getMission(id), getTransportLookups(), listInvoices()]);
   if (!m) notFound();
 
   const late = isLate(m);
@@ -211,6 +213,11 @@ async function MissionDetailView({ params }: { params: Promise<{ id: string }> }
               drivers={lookups.drivers.filter((d) => d.status === "actif").map((d) => ({ id: d.id, label: d.full_name }))}
               trucks={lookups.trucks.map((t) => ({ id: t.id, label: t.name, sub: t.plate, capacity: t.capacity }))}
             />
+          </GlassCard>
+
+          <GlassCard>
+            <GlassCardHeader title="Facturation" description="Facture créée automatiquement à la livraison" />
+            <LinkedInvoices invoices={allInvoices.filter((i) => i.mission_id === m.id)} />
           </GlassCard>
 
           <GlassCard>

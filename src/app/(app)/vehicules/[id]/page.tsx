@@ -13,8 +13,10 @@ import { DormantSuggestion, RepatriationCard } from "@/components/vo/side-cards"
 import { VehicleForm } from "@/components/vo/vehicle-form";
 import { VehicleStatusBar } from "@/components/vo/vehicle-status-bar";
 import { VehicleTabs } from "@/components/vo/vehicle-tabs";
+import { LinkedInvoices } from "@/components/billing/linked-invoice";
 import { hasRole } from "@/lib/auth/roles";
 import { requireRoute } from "@/lib/auth/session";
+import { listInvoices } from "@/lib/data/billing";
 import { getVehicle, getVoLookups } from "@/lib/data/vo";
 import { isDemoMode } from "@/lib/demo/store";
 import { formatDate, formatEuro, formatKm } from "@/lib/format";
@@ -27,7 +29,7 @@ export const metadata = { title: "Véhicule" };
 async function VehicleDetailView({ params }: { params: Promise<{ id: string }> }) {
   const user = await requireRoute("/vehicules");
   const { id } = await params;
-  const [v, lookups] = await Promise.all([getVehicle(id), getVoLookups()]);
+  const [v, lookups, allInvoices] = await Promise.all([getVehicle(id), getVoLookups(), listInvoices()]);
   if (!v) notFound();
 
   const sold = v.status === "vendu" || v.status === "livre";
@@ -198,6 +200,13 @@ async function VehicleDetailView({ params }: { params: Promise<{ id: string }> }
               suggested={suggestion.suggested}
               dropPct={suggestion.dropPct}
             />
+          )}
+
+          {sold && (
+            <GlassCard>
+              <GlassCardHeader title="Facture de vente" description={v.vat_regime === "marge" ? "TVA sur marge" : "TVA normale"} />
+              <LinkedInvoices invoices={allInvoices.filter((i) => i.vehicle_id === v.id)} saleVehicleId={v.id} />
+            </GlassCard>
           )}
 
           <GlassCard>

@@ -52,7 +52,7 @@ npm run users:test   # crée les comptes de test (après création du compte adm
 | 3 | Dashboard | ✅ |
 | 4 | Transport / convoyage | ✅ (PV chauffeur au module 9) |
 | 5 | Véhicules d'occasion | ✅ |
-| 6 | Facturation | ⏳ |
+| 6 | Facturation | ✅ |
 | 7 | Automatisations | ⏳ |
 | 8 | Paramètres | ⏳ |
 | 9 | Vue mobile chauffeur | ⏳ |
@@ -98,6 +98,31 @@ npm run users:test   # crée les comptes de test (après création du compte adm
 - **Annonce** : le bouton « Générer l'annonce » appelle le webhook `N8N_WEBHOOK_VEHICLE_FOR_SALE`
   (réponse attendue `{ "title": "...", "text": "..." }`) ; sans réponse, un modèle local est utilisé.
 - **Rapatriement** : crée une mission de transport (plateau) de l'adresse d'achat vers l'entreprise.
+
+## Facturation
+
+| Page | Rôle |
+|------|------|
+| `/facturation` | Indicateurs (facturé, encaissé, reste à encaisser, retards), factures et devis filtrables |
+| `/facturation/factures/[id]` | Brouillon modifiable → émission (numéro définitif) → règlements partiels ou totaux |
+| `/facturation/devis/[id]` | Brouillon → envoi (numéro) → accepté / refusé → facture |
+| `/api/pdf/facture/[id]`, `/api/pdf/devis/[id]` | PDF (`?download=1` pour télécharger) |
+
+- **Numérotation** : `F-AAAA-0001` / `D-AAAA-0001`, séquence sans trou par année, attribuée à
+  l'émission (trigger `assign_document_number`). Une facture émise n'est plus modifiable ni supprimable.
+- **Mentions légales** (PDF) : identité complète de l'émetteur (forme, capital, SIRET, RCS, APE, TVA),
+  client (SIREN et TVA si renseignés), dates, échéance, ventilation de la TVA par taux, absence
+  d'escompte, pénalités de retard, indemnité forfaitaire de 40 € (clients professionnels), IBAN,
+  catégorie de l'opération (réforme de la facture électronique).
+- **TVA sur marge** (ventes VO) : lignes à 0 %, aucune TVA apparente, mention « Régime particulier –
+  Biens d'occasion (art. 297 A et 297 E du CGI) ». Le bouton « Préparer la facture de vente »
+  de la fiche véhicule la pré-remplit.
+- **Automatique** : une mission passée en « Livrée » crée sa facture brouillon (trigger
+  `create_invoice_on_delivery`) ; l'émission passe la mission en « Facturée » et déclenche
+  l'automatisation `mission_delivered` (envoi par n8n).
+- **Rôles** : l'exploitant gère les factures transport, le commercial VO les ventes de véhicules.
+- **Facture électronique** : les PDF ne sont pas encore au format Factur-X ; l'émission via une
+  plateforme agréée (obligatoire pour les PME en septembre 2027) reste à brancher.
 
 ## Design system
 

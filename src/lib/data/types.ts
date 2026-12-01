@@ -21,6 +21,21 @@ export type Company = {
   email: string | null;
   iban: string | null;
   dormant_stock_days: number;
+  // Mentions légales des factures
+  legal_form?: string | null;
+  share_capital?: number | null;
+  rcs?: string | null;
+  ape_code?: string | null;
+  bic?: string | null;
+  bank_name?: string | null;
+  website?: string | null;
+  legal_mentions?: string | null;
+  payment_terms_days?: number;
+  late_penalty_rate?: number;
+  default_vat_rate?: number;
+  invoice_prefix?: string;
+  quote_prefix?: string;
+  logo_path?: string | null;
 };
 
 export type Profile = {
@@ -302,6 +317,56 @@ export type Invoice = {
   total_ttc: number;
   amount_paid: number;
   paid_at: string | null;
+  quote_id?: string | null;
+  sent_at?: string | null;
+  notes?: string | null;
+  created_at?: string;
+};
+
+export type DocLine = {
+  id: string;
+  position: number;
+  label: string;
+  description: string | null;
+  quantity: number;
+  unit_price_ht: number;
+  vat_rate: number;
+  total_ht: number;
+};
+
+export type InvoiceLine = DocLine & { invoice_id: string };
+export type QuoteLine = DocLine & { quote_id: string };
+
+export type PaymentMethod = "virement" | "carte" | "cheque" | "especes" | "prelevement" | "autre";
+
+export type Payment = {
+  id: string;
+  invoice_id: string;
+  amount: number;
+  method: PaymentMethod;
+  paid_at: string;
+  reference: string | null;
+};
+
+export type QuoteStatusValue = "brouillon" | "envoye" | "accepte" | "refuse" | "expire";
+
+export type Quote = {
+  id: string;
+  company_id: string;
+  number: string | null;
+  status: QuoteStatusValue;
+  client_id: string | null;
+  request_id: string | null;
+  mission_id: string | null;
+  issue_date: string;
+  valid_until: string;
+  total_ht: number;
+  total_vat: number;
+  total_ttc: number;
+  notes: string | null;
+  sent_at: string | null;
+  accepted_at: string | null;
+  created_at: string;
 };
 
 export type ActivityItem = {
