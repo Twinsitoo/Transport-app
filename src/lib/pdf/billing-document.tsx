@@ -9,10 +9,11 @@
  *  - régime de la marge (biens d'occasion, art. 297 A et 297 E du CGI).
  * Police Helvetica standard : les caractères hors Windows-1252 sont remplacés.
  */
-import { Document, Page, StyleSheet, Text, View } from "@react-pdf/renderer";
+import { Document, Image, Page, StyleSheet, Text, View } from "@react-pdf/renderer";
 import { computeTotals } from "@/lib/billing/totals";
 import type { Company, DocLine, Payment } from "@/lib/data/types";
 import type { ClientDoc } from "@/lib/data/billing";
+import { companyLogoUrl } from "@/lib/data/settings";
 
 // ---------------------------------------------------------------------------
 // Texte compatible Helvetica (Windows-1252)
@@ -117,6 +118,7 @@ export function BillingDocument(p: BillingDocumentProps) {
   const b2b = p.client?.type === "b2b";
   const title = isInvoice ? "FACTURE" : "DEVIS";
   const balance = Math.round((totals.total_ttc - (p.amountPaid ?? 0)) * 100) / 100;
+  const logo = companyLogoUrl(c.logo_path);
 
   const companyLegal = [
     [c.name, c.legal_form].filter(Boolean).join(" "),
@@ -135,6 +137,10 @@ export function BillingDocument(p: BillingDocumentProps) {
         {/* En-tête */}
         <View style={s.header}>
           <View style={{ width: "55%" }}>
+            {logo ? (
+              // eslint-disable-next-line jsx-a11y/alt-text -- composant PDF (pas d'attribut alt)
+              <Image src={logo} style={{ maxHeight: 48, maxWidth: 170, marginBottom: 6, objectFit: "contain" }} />
+            ) : null}
             <Text style={s.brand}>{pdfText(c.name)}</Text>
             <Text style={[s.small, { marginTop: 4 }]}>
               {pdfText([c.address, [c.postal_code, c.city].filter(Boolean).join(" ")].filter(Boolean).join("\n"))}

@@ -52,12 +52,14 @@ export function UserMenu({ user }: { user: CurrentUser }) {
           </DropdownMenuLabel>
         </DropdownMenuGroup>
         <DropdownMenuSeparator />
-        <DropdownMenuItem render={<Link href="/parametres" />}>
-          <UserRound /> Mon profil
+        <DropdownMenuItem render={<Link href="/compte" />}>
+          <UserRound /> Mon compte
         </DropdownMenuItem>
-        <DropdownMenuItem render={<Link href="/parametres" />}>
-          <Settings /> Paramètres
-        </DropdownMenuItem>
+        {user.role === "admin" && (
+          <DropdownMenuItem render={<Link href="/parametres" />}>
+            <Settings /> Paramètres
+          </DropdownMenuItem>
+        )}
         <DropdownMenuSeparator />
         <DropdownMenuItem variant="destructive" onClick={() => startTransition(() => signOut())}>
           <LogOut /> Se déconnecter

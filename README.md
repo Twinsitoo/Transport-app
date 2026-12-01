@@ -54,7 +54,7 @@ npm run users:test   # crée les comptes de test (après création du compte adm
 | 5 | Véhicules d'occasion | ✅ |
 | 6 | Facturation | ✅ |
 | 7 | Automatisations | ✅ |
-| 8 | Paramètres | ⏳ |
+| 8 | Paramètres | ✅ |
 | 9 | Vue mobile chauffeur | ⏳ |
 
 ## Transport
@@ -138,6 +138,18 @@ npm run users:test   # crée les comptes de test (après création du compte adm
 - **Lecture IA** : l'ajout d'une carte grise ou d'une facture d'achat sur un véhicule déclenche
   `document_ocr` ; le retour de n8n complète uniquement les champs encore vides.
 - Documentation régénérable : `npm run docs:webhooks`.
+
+## Paramètres
+
+Page `/parametres` (administrateur uniquement), en onglets (`?onglet=entreprise|facturation|tarifs|webhooks|utilisateurs`) :
+
+- **Entreprise** : raison sociale, forme juridique, SIRET (contrôle de Luhn), RCS, APE, TVA intracommunautaire, capital, coordonnées, logo (bucket `company-assets`, repris sur les devis et factures PDF).
+- **Facturation** : IBAN (contrôle modulo 97), BIC, banque, délai de paiement, taux de pénalité, TVA par défaut, préfixes de numérotation, mentions légales libres, seuil de stock dormant.
+- **Grille tarifaire** : les 3 formules (porte-voitures, plateau, convoyage) avec forfait, prix au km, plancher, coefficient urgence, remise véhicule supplémentaire, supplément non roulant, et un simulateur de prix en direct.
+- **Webhooks n8n** : état des secrets (`N8N_WEBHOOK_SECRET`, `CRON_SECRET`), adresse de retour à copier, URL de chaque automatisation (vide = variable d'environnement `N8N_WEBHOOK_<CLÉ>`).
+- **Utilisateurs** : invitation par email (Supabase Auth), changement de rôle, désactivation (connexion bloquée), lien compte chauffeur ↔ fiche chauffeur. Impossible de modifier son propre rôle ou de retirer le dernier administrateur.
+
+Chaque utilisateur gère son nom et son téléphone dans `/compte` (menu utilisateur → Mon compte).
 
 ## Webhooks n8n
 
