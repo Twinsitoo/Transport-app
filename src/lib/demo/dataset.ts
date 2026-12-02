@@ -9,6 +9,7 @@
 import { AUTOMATION_CATALOG } from "../automations/catalog";
 import type { PricingRule } from "../pricing";
 import type {
+  DeliveryReport,
   ActivityItem,
   Client,
   Company,
@@ -54,6 +55,7 @@ export type DemoDataset = {
   trucks: Truck[];
   missions: Mission[];
   missionVehicles: MissionVehicle[];
+  deliveryReports: DeliveryReport[];
   vehicles: VehicleStock[];
   vehicleCosts: VehicleCost[];
   invoices: Invoice[];
@@ -450,7 +452,8 @@ export function buildDemoDataset(today: Date): DemoDataset {
     const started = ["enlevee", "en_transit", "livree", "facturee"].includes(status);
     const done = ["livree", "facturee"].includes(status);
     const assigned = !["devis", "confirmee"].includes(status) || i === 9;
-    const driver = assigned ? drivers[i % 3] : null;
+    // #110 (planifiée aujourd’hui) est confiée au chauffeur de démo pour montrer tout le parcours.
+    const driver = assigned ? drivers[i === 5 ? 0 : i % 3] : null;
     const truck = assigned && type !== "chauffeur" ? (type === "plateau" ? trucks[1] : trucks[i % 2 === 0 ? 0 : 2]) : null;
 
     // Position en direct : entre le départ et l'arrivée pour les missions en cours
@@ -875,5 +878,5 @@ export function buildDemoDataset(today: Date): DemoDataset {
     }
   });
 
-  return { automations, automationLogs, company, pricingRules, requests, absences, vehiclePhotos: [], documents: [], invoiceLines, payments, quotes, quoteLines, profiles, clients, suppliers, drivers, trucks, missions, missionVehicles, vehicles, vehicleCosts, invoices, activity };
+  return { automations, automationLogs, company, pricingRules, requests, absences, vehiclePhotos: [], documents: [], deliveryReports: [], invoiceLines, payments, quotes, quoteLines, profiles, clients, suppliers, drivers, trucks, missions, missionVehicles, vehicles, vehicleCosts, invoices, activity };
 }

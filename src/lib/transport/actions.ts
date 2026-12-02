@@ -4,6 +4,7 @@ import { refresh } from "next/cache";
 import { redirect } from "next/navigation";
 import { requireRole } from "@/lib/auth/session";
 import { triggerAutomation } from "@/lib/automations/trigger";
+import { notifyMissionStatus } from "@/lib/transport/notify";
 import {
   getAvailability,
   getMission,
@@ -293,24 +294,7 @@ export async function updateMissionStatus(id: string, status: MissionStatus): Pr
     return { ok: false, error: "Affectez un porteur avant de planifier la mission." };
 
   await patchMission(id, { status });
-
-  const payload = {
-    mission_id: id,
-    number: current.number,
-    from: current.status,
-    to: status,
-    pickup: current.pickup_address,
-    delivery: current.delivery_address,
-    planned_pickup_at: current.planned_pickup_at,
-    planned_delivery_at: current.planned_delivery_at,
-    client: current.client,
-    driver: current.driver,
-    tracking_url: `${process.env.NEXT_PUBLIC_APP_URL ?? ""}/suivi/${current.tracking_token}`,
-  };
-  const opts = { companyId: user.companyId, entity: { type: "mission", id } };
-  await triggerAutomation("mission_status_changed", payload, opts);
-  if (status === "confirmee") await triggerAutomation("mission_confirmed", payload, opts);
-  if (status === "livree") await triggerAutomation("mission_delivered", payload, opts);
+  await notifyMissionStatus(current, status, user.companyId);
 
   refresh();
   return { ok: true };

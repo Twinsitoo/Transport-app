@@ -50,12 +50,12 @@ npm run users:test   # crée les comptes de test (après création du compte adm
 | 1 | Design system et layout | ✅ |
 | 2 | Auth et rôles | ✅ (à brancher sur Supabase) |
 | 3 | Dashboard | ✅ |
-| 4 | Transport / convoyage | ✅ (PV chauffeur au module 9) |
+| 4 | Transport / convoyage | ✅ |
 | 5 | Véhicules d'occasion | ✅ |
 | 6 | Facturation | ✅ |
 | 7 | Automatisations | ✅ |
 | 8 | Paramètres | ✅ |
-| 9 | Vue mobile chauffeur | ⏳ |
+| 9 | Vue mobile chauffeur | ✅ |
 
 ## Transport
 
@@ -150,6 +150,22 @@ Page `/parametres` (administrateur uniquement), en onglets (`?onglet=entreprise|
 - **Utilisateurs** : invitation par email (Supabase Auth), changement de rôle, désactivation (connexion bloquée), lien compte chauffeur ↔ fiche chauffeur. Impossible de modifier son propre rôle ou de retirer le dernier administrateur.
 
 Chaque utilisateur gère son nom et son téléphone dans `/compte` (menu utilisateur → Mon compte).
+
+## Vue mobile chauffeur
+
+Espace `/chauffeur` (rôle chauffeur ; l'administrateur y voit les missions de tous les chauffeurs), pensé pour le téléphone :
+
+- **Mes missions** : missions du jour (en cours en premier), à venir sur 7 jours, livrées récemment.
+- **Fiche mission** : progression Enlèvement → Transport → Livraison, adresses avec boutons Google Maps, Waze et Appeler, bouton « Je pars vers la livraison », partage de position (toutes les 2 min, à l'initiative du chauffeur) pour la page de suivi du client.
+- **PV d'enlèvement et de livraison**, un par véhicule, en 4 étapes :
+  1. photos des 4 faces et du compteur (appareil photo arrière, compression dans le navigateur, envoi immédiat dans le bucket privé `delivery-reports`, dossier `<entreprise>/<mission>/`) ;
+  2. kilométrage et niveau de carburant ;
+  3. dommages sur un schéma du véhicule (zone, type, gravité, précision, photo facultative) ;
+  4. nom et signature au doigt du remettant ou du réceptionnaire, réserves, case de confirmation.
+- Quand chaque véhicule a son PV, la mission passe automatiquement à **Enlevée** ou **Livrée** (facture brouillon, automatisations `mission_status_changed` et `mission_delivered` avec le lien des PV).
+- **PDF du PV** : `/api/pdf/pv/<id>` (photos, relevés, dommages, réserves, signature, position GPS), aussi listé avec vignettes dans la fiche mission côté exploitant.
+
+Sécurité : le chauffeur ne lit que ses missions (RLS `missions_driver_read`, `reports_driver`) ; les changements de statut passent par le serveur après vérification de l'affectation.
 
 ## Webhooks n8n
 

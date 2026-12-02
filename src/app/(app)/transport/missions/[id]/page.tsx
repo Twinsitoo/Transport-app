@@ -7,10 +7,12 @@ import { CardSkeleton, GlassCard, GlassCardHeader, PageHeader, StatusBadge } fro
 import { MissionsMapLazy } from "@/components/map/missions-map-lazy";
 import { AssignPanel } from "@/components/transport/assign-panel";
 import { isLate } from "@/components/transport/mission-card";
+import { MissionReports } from "@/components/transport/mission-reports";
 import { StatusStepper } from "@/components/transport/status-stepper";
 import { LinkedInvoices } from "@/components/billing/linked-invoice";
 import { requireRoute } from "@/lib/auth/session";
 import { listInvoices } from "@/lib/data/billing";
+import { listMissionReports } from "@/lib/data/driver";
 import { getMission, getTransportLookups } from "@/lib/data/transport";
 import { formatDateTime, formatEuro } from "@/lib/format";
 import { TRANSPORT_TYPE_LABELS } from "@/lib/pricing";
@@ -82,7 +84,12 @@ function Stop({
 async function MissionDetailView({ params }: { params: Promise<{ id: string }> }) {
   await requireRoute("/transport/missions");
   const { id } = await params;
-  const [m, lookups, allInvoices] = await Promise.all([getMission(id), getTransportLookups(), listInvoices()]);
+  const [m, lookups, allInvoices, reports] = await Promise.all([
+    getMission(id),
+    getTransportLookups(),
+    listInvoices(),
+    listMissionReports(id),
+  ]);
   if (!m) notFound();
 
   const late = isLate(m);
@@ -189,11 +196,8 @@ async function MissionDetailView({ params }: { params: Promise<{ id: string }> }
           </GlassCard>
 
           <GlassCard>
-            <GlassCardHeader title="PV de livraison" description="État des lieux, photos et signature du client" />
-            <p className="text-sm text-muted-foreground">
-              Le chauffeur réalise le PV depuis son espace mobile (photos des 4 faces, compteur, dommages, signature). Le PDF
-              apparaîtra ici.
-            </p>
+            <GlassCardHeader title={`PV d’enlèvement et de livraison (${reports.length})`} description="État des lieux, photos et signature du client" />
+            <MissionReports mission={m} reports={reports} />
           </GlassCard>
         </div>
 

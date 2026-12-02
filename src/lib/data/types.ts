@@ -420,3 +420,40 @@ export type Alert = {
   due_date: string | null;
   severity: "danger" | "warning";
 };
+
+// ---------------------------------------------------------------------------
+// PV d'enlèvement / de livraison (table delivery_reports)
+// ---------------------------------------------------------------------------
+
+export type ReportKind = "enlevement" | "livraison";
+export type PhotoSlot = "front" | "back" | "left" | "right" | "odometer";
+
+export type DamageItem = {
+  zone: string;
+  type: string;
+  severity: "legere" | "moyenne" | "importante";
+  note: string | null;
+  photo_path: string | null;
+};
+
+export type DeliveryReport = {
+  id: string;
+  company_id: string;
+  mission_id: string;
+  mission_vehicle_id: string | null;
+  kind: ReportKind;
+  /** Chemins dans le bucket « delivery-reports » (URL de données en démo). */
+  photos: Partial<Record<PhotoSlot, string>>;
+  damages: DamageItem[];
+  odometer: number | null;
+  fuel_level: number | null;
+  remarks: string | null;
+  signer_name: string | null;
+  signature_path: string | null;
+  signed_at: string | null;
+  pdf_path: string | null;
+  driver_id: string | null;
+  lat: number | null;
+  lng: number | null;
+  created_at: string;
+};

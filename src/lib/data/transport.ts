@@ -75,7 +75,10 @@ export type MissionInput = {
 };
 
 export type MissionPatch = Partial<
-  Pick<Mission, "status" | "driver_id" | "truck_id" | "planned_pickup_at" | "planned_delivery_at" | "price_ht">
+  Pick<
+    Mission,
+    "status" | "driver_id" | "truck_id" | "planned_pickup_at" | "planned_delivery_at" | "price_ht" | "current_lat" | "current_lng"
+  >
 >;
 
 export type RequestInput = Omit<
