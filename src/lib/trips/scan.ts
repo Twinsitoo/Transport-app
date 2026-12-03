@@ -200,14 +200,12 @@ function background(gray: Float32Array, w: number, h: number, cell = 24): (x: nu
   const grid = new Float32Array(cw * ch);
   for (let cy = 0; cy < ch; cy++)
     for (let cx = 0; cx < cw; cx++) {
-      let s = 0,
-        n = 0;
+      // Teinte du papier = valeur claire de la case (90e centile) : le texte noir ne la fausse pas.
+      const vals: number[] = [];
       for (let y = cy * cell; y < Math.min(h, (cy + 1) * cell); y += 2)
-        for (let x = cx * cell; x < Math.min(w, (cx + 1) * cell); x += 2) {
-          s += gray[y * w + x];
-          n++;
-        }
-      grid[cy * cw + cx] = n ? s / n : 255;
+        for (let x = cx * cell; x < Math.min(w, (cx + 1) * cell); x += 2) vals.push(gray[y * w + x]);
+      vals.sort((a, b) => a - b);
+      grid[cy * cw + cx] = vals.length ? vals[Math.floor(vals.length * 0.9)] : 255;
     }
   // Dilatation (max 3×3) : le texte ne doit pas assombrir le fond estimé.
   const dil = new Float32Array(cw * ch);
@@ -271,15 +269,33 @@ export function applyFilter(img: ImageData, mode: ScanFilter): ImageData {
     return out;
   }
 
+  const raw = new Float32Array(w * h);
+  for (let i = 0; i < w * h; i++) raw[i] = src[i * 4] * 0.299 + src[i * 4 + 1] * 0.587 + src[i * 4 + 2] * 0.114;
+  // Léger flou 3×3 : retire le grain de la photo avant le seuillage.
   const gray = new Float32Array(w * h);
-  for (let i = 0; i < w * h; i++) gray[i] = src[i * 4] * 0.299 + src[i * 4 + 1] * 0.587 + src[i * 4 + 2] * 0.114;
+  for (let y = 0; y < h; y++)
+    for (let x = 0; x < w; x++) {
+      let t = 0,
+        n = 0;
+      for (let dy = -1; dy <= 1; dy++)
+        for (let dx = -1; dx <= 1; dx++) {
+          const X = x + dx,
+            Y = y + dy;
+          if (X >= 0 && Y >= 0 && X < w && Y < h) {
+            t += raw[Y * w + X];
+            n++;
+          }
+        }
+      gray[y * w + x] = t / n;
+    }
   const bg = background(gray, w, h);
   for (let y = 0; y < h; y++)
     for (let x = 0; x < w; x++) {
       const i = y * w + x;
       // Division par le fond : supprime ombres et papier jauni.
       let v = (gray[i] / bg(x, y)) * 255;
-      if (mode === "nb") v = v > 175 ? 255 : v < 120 ? 0 : ((v - 120) / 55) * 255;
+      // Net : papier blanc pur, encre noire franche (rampe courte pour garder des bords lisses).
+      if (mode === "nb") v = v > 215 ? 255 : v < 165 ? 0 : ((v - 165) / 50) * 255;
       else v = clamp(((v - 70) / (235 - 70)) * 255) ** 1.15 / 255 ** 0.15;
       const g = clamp(v);
       o[i * 4] = o[i * 4 + 1] = o[i * 4 + 2] = g;

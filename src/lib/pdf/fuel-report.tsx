@@ -216,7 +216,6 @@ function TicketPage({
         <View style={[s.box, { flex: 2 }]}>
           <Text style={s.label}>Trajet - {pdfText(tripDates(trip))}</Text>
           <Text style={s.bold}>{pdfText(`${trip.departure}  >  ${trip.destination}`)}</Text>
-          <Text style={s.small}>{pdfText(`${trip.vehicle_plate} - ${trip.vehicle_model}`)}</Text>
         </View>
       </View>
       <View style={s.row}>
@@ -224,17 +223,17 @@ function TicketPage({
           <Text style={s.label}>Date</Text>
           <Text style={s.bold}>{shortDate(ticket.ticket_date)}</Text>
         </View>
+        <View style={s.box}>
+          <Text style={s.label}>Plaque</Text>
+          <Text style={s.bold}>{pdfText(trip.vehicle_plate || "-")}</Text>
+        </View>
         <View style={[s.box, { flex: 2 }]}>
-          <Text style={s.label}>Station</Text>
-          <Text style={s.bold}>{pdfText(ticket.station ?? "-")}</Text>
+          <Text style={s.label}>Modèle</Text>
+          <Text style={s.bold}>{pdfText(trip.vehicle_model || "-")}</Text>
         </View>
         <View style={s.box}>
           <Text style={s.label}>Carburant</Text>
           <Text style={s.bold}>{pdfText(ticket.fuel_type ?? "-")}</Text>
-        </View>
-        <View style={s.box}>
-          <Text style={s.label}>Litres</Text>
-          <Text style={s.bold}>{ticket.liters !== null ? pdfText(liters(ticket.liters)) : "-"}</Text>
         </View>
         <View style={[s.box, { borderColor: ACCENT }]}>
           <Text style={s.label}>Montant TTC</Text>

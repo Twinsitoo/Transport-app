@@ -22,8 +22,8 @@ type TripInfo = {
 };
 
 const FILTERS: { key: ScanFilter; label: string }[] = [
-  { key: "document", label: "Document" },
-  { key: "nb", label: "Noir & blanc" },
+  { key: "nb", label: "Net" },
+  { key: "document", label: "Gris" },
   { key: "couleur", label: "Couleur" },
 ];
 
@@ -61,7 +61,7 @@ export function TicketScanner({
   const [preview, setPreview] = useState<string | null>(null);
   const [dims, setDims] = useState({ w: 1, h: 1 });
   const [quad, setQuad] = useState<Pt[]>([]);
-  const [filter, setFilter] = useState<ScanFilter>("document");
+  const [filter, setFilter] = useState<ScanFilter>("nb");
   const [result, setResult] = useState<{ url: string; blob: Blob } | null>(null);
   const [values, setValues] = useState<TicketValues>(() => emptyTicketValues(trip.start_date));
   const [count, setCount] = useState(0);
