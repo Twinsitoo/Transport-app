@@ -2,7 +2,7 @@ import { renderToBuffer } from "@react-pdf/renderer";
 import type { NextRequest } from "next/server";
 import { getCurrentUser } from "@/lib/auth/session";
 import { getCompanyProfile } from "@/lib/data/billing";
-import { getLogContext, listTrips, loadTicketImage, type TicketImage } from "@/lib/data/trips";
+import { getLogContext, listTrips, loadTicketImage, ticketTranscriptImage, type TicketImage } from "@/lib/data/trips";
 import { MonthlyFuelReport } from "@/lib/pdf/fuel-report";
 import { isMonthKey, monthKey, monthLabel } from "@/lib/trips/format";
 
@@ -23,16 +23,22 @@ export async function GET(request: NextRequest) {
 
   const trips = await listTrips({ month, driverId: driver.id });
   const images = new Map<string, TicketImage | null>();
+  const originals = new Map<string, TicketImage | null>();
   const tickets = trips.flatMap((t) => t.tickets);
   for (let i = 0; i < tickets.length; i += 6) {
     const chunk = tickets.slice(i, i + 6);
     const loaded = await Promise.all(chunk.map((t) => loadTicketImage(t)));
-    chunk.forEach((t, j) => images.set(t.id, loaded[j]));
+    chunk.forEach((t, j) => {
+      // Ticket retranscrit au propre ; la photo suit en justificatif.
+      const clean = ticketTranscriptImage(t);
+      images.set(t.id, clean ?? loaded[j]);
+      originals.set(t.id, clean ? loaded[j] : null);
+    });
   }
   const company = await getCompanyProfile();
   const label = monthLabel(month);
   const buffer = await renderToBuffer(
-    <MonthlyFuelReport company={company} driverName={driver.name} month={label} trips={trips} images={images} />,
+    <MonthlyFuelReport company={company} driverName={driver.name} month={label} trips={trips} images={images} originals={originals} />,
   );
   const name = `releve-carburant-${driver.name}-${month}`.replace(/[^\w-]+/g, "-");
   const disposition = sp.get("download") ? "attachment" : "inline";

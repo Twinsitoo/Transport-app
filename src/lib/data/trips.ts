@@ -2,7 +2,7 @@ import "server-only";
 import { cache } from "react";
 import { hasRole } from "@/lib/auth/roles";
 import { requireUser, type SessionUser } from "@/lib/auth/session";
-import { fuelReceiptLines, receiptDataUrl } from "@/lib/demo/receipt-image";
+import { fuelReceiptLines, receiptDataUrl, transcriptReceiptLines } from "@/lib/demo/receipt-image";
 import { demoId, getDemoDataset, isDemoMode, mutateDemo } from "@/lib/demo/store";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
@@ -366,6 +366,25 @@ export async function loadTicketImage(ticket: FuelTicket): Promise<TicketImage |
   if (error || !data) return null;
   const type = data.type || "image/jpeg";
   return { data: Buffer.from(await data.arrayBuffer()), format: type.includes("png") ? "png" : "jpg", contentType: type };
+}
+
+/**
+ * Ticket retranscrit au propre (format ticket de caisse) à partir des données du ticket.
+ * Null pour les tickets de démonstration, déjà générés dans ce format.
+ */
+export function ticketTranscriptImage(ticket: FuelTicket): TicketImage | null {
+  if (ticket.image_path.startsWith("demo:receipt:")) return null;
+  const url = receiptDataUrl(
+    transcriptReceiptLines({
+      station: ticket.station,
+      date: ticket.ticket_date,
+      fuel: ticket.fuel_type,
+      liters: ticket.liters,
+      amount: ticket.amount_ttc,
+    }),
+    7,
+  );
+  return { data: Buffer.from(url.split(",")[1], "base64"), format: "png", contentType: "image/png" };
 }
 
 /** URL signée (1 h) du scan, pour la lecture automatique par n8n. */

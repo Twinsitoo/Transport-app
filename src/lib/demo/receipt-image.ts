@@ -132,3 +132,34 @@ export function fuelReceiptLines(t: {
     center("MERCI DE VOTRE VISITE"),
   ];
 }
+
+/**
+ * Retranscription propre d'un vrai ticket, au format des tickets de caisse,
+ * à partir des données saisies ou lues (rien n'est inventé : les lignes
+ * inconnues sont omises).
+ */
+export function transcriptReceiptLines(t: {
+  station: string | null;
+  date: string; // AAAA-MM-JJ
+  fuel: string | null;
+  liters: number | null;
+  amount: number;
+}): string[] {
+  const ascii = (v: string) => v.normalize("NFD").replace(/[̀-ͯ]/g, "").toUpperCase();
+  const [name, city] = (t.station ?? "").split(" - ").map((v) => ascii(v.trim()));
+  const [y, m, d] = t.date.split("-");
+  const lines: string[] = [];
+  if (name) lines.push(center(name.slice(0, COLS)));
+  if (city) lines.push(center(city.slice(0, COLS)));
+  if (lines.length) lines.push("-".repeat(COLS));
+  lines.push(`DATE ${d}/${m}/${y}`);
+  if (t.fuel) lines.push(ascii(t.fuel));
+  if (t.liters) {
+    lines.push(pad("VOLUME", `${fr(t.liters)} L`));
+    lines.push(pad("PRIX/L", `${fr(t.amount / t.liters, 3)} EUR`));
+  }
+  lines.push("-".repeat(COLS));
+  lines.push(pad("TOTAL TTC", `${fr(t.amount)} EUR`));
+  lines.push(pad("DONT TVA 20%", `${fr(t.amount - t.amount / 1.2)} EUR`));
+  return lines;
+}

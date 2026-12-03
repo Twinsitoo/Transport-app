@@ -191,17 +191,22 @@ function TicketPage({
   trip,
   ticket,
   image,
+  original,
   index,
   count,
 }: {
   company: Company;
   trip: TripRow;
   ticket: FuelTicket;
+  /** Ticket retranscrit au propre (ou scan, à défaut). */
   image: TicketImage | null;
+  /** Photo originale, jointe en page suivante comme justificatif. */
+  original?: TicketImage | null;
   index: number;
   count: number;
 }) {
   return (
+    <>
     <Page size="A4" style={s.page}>
       <Header
         company={company}
@@ -250,6 +255,18 @@ function TicketPage({
       </View>
       <Footer company={company} />
     </Page>
+    {original && (
+      <Page size="A4" style={s.page}>
+        <Header company={company} title="PHOTO ORIGINALE" meta={[`Ticket ${index} / ${count} du trajet`, `Du ${shortDate(ticket.ticket_date)}`]} />
+        <Text style={s.small}>Justificatif : photo du ticket prise par le conducteur, retranscrite en page précédente.</Text>
+        <View style={s.scanWrap}>
+          {/* eslint-disable-next-line jsx-a11y/alt-text -- composant PDF */}
+          <Image src={{ data: original.data, format: original.format }} style={s.scan} />
+        </View>
+        <Footer company={company} />
+      </Page>
+    )}
+    </>
   );
 }
 
@@ -258,11 +275,13 @@ export function FuelTicketDocument({
   trip,
   ticket,
   image,
+  original = null,
 }: {
   company: Company;
   trip: TripRow;
   ticket: FuelTicket;
   image: TicketImage | null;
+  original?: TicketImage | null;
 }) {
   const i = trip.tickets.findIndex((t) => t.id === ticket.id);
   return (
@@ -272,7 +291,15 @@ export function FuelTicketDocument({
       creator={company.name}
       language="fr"
     >
-      <TicketPage company={company} trip={trip} ticket={ticket} image={image} index={i + 1} count={trip.tickets.length} />
+      <TicketPage
+        company={company}
+        trip={trip}
+        ticket={ticket}
+        image={image}
+        original={original}
+        index={i + 1}
+        count={trip.tickets.length}
+      />
     </Document>
   );
 }
@@ -284,6 +311,7 @@ export function MonthlyFuelReport({
   month,
   trips,
   images,
+  originals,
 }: {
   company: Company;
   driverName: string;
@@ -291,6 +319,7 @@ export function MonthlyFuelReport({
   month: string;
   trips: TripRow[];
   images: Map<string, TicketImage | null>;
+  originals?: Map<string, TicketImage | null>;
 }) {
   const asc = [...trips].sort((a, b) => a.start_date.localeCompare(b.start_date) || a.created_at.localeCompare(b.created_at));
   const days = new Map<string, TripRow[]>();
@@ -387,6 +416,7 @@ export function MonthlyFuelReport({
             trip={t}
             ticket={tk}
             image={images.get(tk.id) ?? null}
+            original={originals?.get(tk.id) ?? null}
             index={i + 1}
             count={t.tickets.length}
           />
