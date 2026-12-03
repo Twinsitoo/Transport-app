@@ -1,13 +1,13 @@
 "use client";
 
-import { Camera, Check, ImageUp, Loader2, RotateCcw, Save, ScanLine, Sparkles } from "lucide-react";
+import { Camera, Check, ImageUp, Loader2, RotateCcw, Save, ScanLine, Sparkles, TriangleAlert } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, useTransition } from "react";
 import { toast } from "sonner";
 import { FormMessage } from "@/components/forms/field";
 import { GlassCard } from "@/components/glass";
 import { Button } from "@/components/ui/button";
-import { addTicket, readTicket } from "@/lib/trips/actions";
+import { addTicket, checkDuplicateTicket, readTicket } from "@/lib/trips/actions";
 import type { TicketReading } from "@/lib/trips/ticket-ocr";
 import { applyFilter, detectQuad, outputSize, warp, type Pt, type ScanFilter } from "@/lib/trips/scan";
 import { decodeImage, looksLikeImage, uploadFile } from "@/lib/upload";
@@ -96,6 +96,8 @@ export function TicketScanner({
   const [ocr, setOcr] = useState<TicketReading | null>(null);
   const [reading, setReading] = useState<"idle" | "busy" | "done" | "fail">("idle");
   const readId = useRef(0);
+  /** Doublon probable signalé avant l'envoi : le conducteur confirme ou annule. */
+  const [dup, setDup] = useState<{ message: string; again: boolean } | null>(null);
 
   const source = useRef<ImageData | null>(null);
   const warped = useRef<ImageData | null>(null);
@@ -108,6 +110,7 @@ export function TicketScanner({
   useEffect(() => () => void (result && URL.revokeObjectURL(result.url)), [result]);
 
   const reset = () => {
+    setDup(null);
     source.current = null;
     warped.current = null;
     setPreview(null);
@@ -225,7 +228,7 @@ export function TicketScanner({
     setQuad((q) => q.map((p, j) => (j === i ? { x, y } : p)));
   };
 
-  const save = (again: boolean) => {
+  const save = (again: boolean, force = false) => {
     if (!result) return;
     const invalid = ticketError(values);
     if (invalid) {
@@ -233,8 +236,17 @@ export function TicketScanner({
       return;
     }
     setError(null);
+    setDup(null);
     start(async () => {
       try {
+        if (!force) {
+          const input = ticketInput(values);
+          const message = await checkDuplicateTicket({ ticketDate: input.ticketDate, amount: input.amount, time: ocr?.time ?? null });
+          if (message) {
+            setDup({ message, again });
+            return;
+          }
+        }
         const path = await uploadFile({
           file: result.blob,
           fileName: `ticket-${values.date}.jpg`,
@@ -426,6 +438,22 @@ export function TicketScanner({
           </GlassCard>
 
           {error && <FormMessage type="error">{error}</FormMessage>}
+          {dup && (
+            <div className="space-y-3 rounded-xl border border-vo/40 bg-vo/10 p-3 text-sm">
+              <p className="flex gap-2">
+                <TriangleAlert className="mt-0.5 size-4 shrink-0 text-vo" />
+                <span>{dup.message}</span>
+              </p>
+              <div className="flex flex-wrap justify-end gap-2">
+                <Button variant="ghost" size="sm" className="rounded-lg" onClick={() => setDup(null)}>
+                  Annuler
+                </Button>
+                <Button size="sm" className="rounded-lg" disabled={pending} onClick={() => save(dup.again, true)}>
+                  Enregistrer quand même
+                </Button>
+              </div>
+            </div>
+          )}
           <div className="flex flex-col gap-2 sm:flex-row sm:justify-end">
             <Button variant="outline" className="h-11 rounded-xl" disabled={pending || reading === "busy"} onClick={() => save(true)}>
               <ScanLine /> Enregistrer et scanner un autre

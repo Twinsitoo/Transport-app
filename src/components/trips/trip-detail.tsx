@@ -15,7 +15,7 @@ import Link from "next/link";
 import { GlassCard } from "@/components/glass";
 import { buttonVariants } from "@/components/ui/button";
 import type { TripRow } from "@/lib/data/trips";
-import { dayLabel, euro, liters, shortDate } from "@/lib/trips/format";
+import { dayLabel, euro, liters, shortDate, ticketMismatch } from "@/lib/trips/format";
 import { cn } from "@/lib/utils";
 import { CompleteTripButton, DeleteTripButton } from "./trip-actions";
 import { DriverChip } from "./trip-log";
@@ -108,7 +108,7 @@ export function TripDetail({ trip: t, base, back }: { trip: TripRow; base: strin
       ) : (
         <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
           {t.tickets.map((tk, i) => {
-            const mismatch = tk.ocr_amount !== null && Math.abs(tk.ocr_amount - tk.amount_ttc) > 0.01;
+            const mismatch = ticketMismatch(tk);
             return (
               <GlassCard key={tk.id} flush className="overflow-hidden">
                 <a href={`/api/pdf/ticket/${tk.id}`} target="_blank" rel="noreferrer" className="block bg-white">

@@ -1,7 +1,7 @@
-import { ChevronLeft, ChevronRight } from "lucide-react";
+import { ChevronLeft, ChevronRight, TriangleAlert } from "lucide-react";
 import Link from "next/link";
 import type { LogDriver, TripRow } from "@/lib/data/trips";
-import { dayLabel, euro, liters, monthLabel, placeShort, shiftMonth, shortDate, sum } from "@/lib/trips/format";
+import { dayLabel, euro, liters, monthLabel, placeShort, shiftMonth, shortDate, sum, ticketMismatch } from "@/lib/trips/format";
 import { cn } from "@/lib/utils";
 
 /** Initiale du conducteur sur sa couleur : repère visuel constant d'une personne. */
@@ -57,6 +57,7 @@ export function MonthNav({ month, href, current }: { month: string; href: (m: st
 
 function TripLine({ t, base }: { t: TripRow; base: string }) {
   const n = t.tickets.length;
+  const toCheck = t.tickets.filter(ticketMismatch).length;
   return (
     <Link href={`${base}/${t.id}`} className="flex items-center gap-4 px-4 py-3 transition-colors hover:bg-accent/60">
       <div className="min-w-0 flex-1">
@@ -65,6 +66,14 @@ function TripLine({ t, base }: { t: TripRow; base: string }) {
           {t.end_date && <span className="ml-2 text-xs font-normal text-muted-foreground">jusqu&apos;au {shortDate(t.end_date)}</span>}
           {t.completed_at === null && (
             <span className="ml-2 rounded-full bg-vo/15 px-2 py-0.5 text-[11px] font-medium text-vo">À compléter</span>
+          )}
+          {toCheck > 0 && (
+            <span
+              title="Le montant saisi ne correspond pas à celui lu sur le ticket"
+              className="ml-2 inline-flex items-center gap-1 rounded-full bg-vo/15 px-2 py-0.5 text-[11px] font-medium text-vo"
+            >
+              <TriangleAlert className="size-3" /> À vérifier
+            </span>
           )}
         </p>
         <p className="mt-0.5 truncate text-xs text-muted-foreground">

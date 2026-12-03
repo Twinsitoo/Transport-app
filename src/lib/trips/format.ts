@@ -96,3 +96,7 @@ export function todayKey(d: Date): string {
     day: "2-digit",
   }).format(d);
 }
+
+/** Écart entre le montant saisi et celui lu sur le ticket (à vérifier par le patron). */
+export const ticketMismatch = (t: { ocr_amount: number | null; amount_ttc: number }) =>
+  t.ocr_amount !== null && Math.abs(t.ocr_amount - t.amount_ttc) > 0.01;

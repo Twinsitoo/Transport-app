@@ -290,7 +290,10 @@ export async function insertTicket(
   return data.id as string;
 }
 
-export async function updateTicket(id: string, row: Partial<TicketWrite & { image_path: string; ocr_status: FuelTicket["ocr_status"] }>) {
+export async function updateTicket(
+  id: string,
+  row: Partial<TicketWrite & { image_path: string; ocr_status: FuelTicket["ocr_status"]; ocr_data: FuelTicket["ocr_data"] }>,
+) {
   if (isDemoMode) {
     return mutateDemo((ds) => {
       const t = ds.fuelTickets.find((x) => x.id === id);
@@ -300,6 +303,20 @@ export async function updateTicket(id: string, row: Partial<TicketWrite & { imag
   const sb = await createClient();
   const { error } = await sb.from("fuel_tickets").update(row).eq("id", id);
   if (error) throw new Error(error.message);
+}
+
+/** Tickets déjà enregistrés (visibles) du même jour et du même montant : doublons possibles. */
+export async function findSimilarTickets(date: string, amount: number): Promise<FuelTicket[]> {
+  const ctx = await getLogContext();
+  let tickets: FuelTicket[];
+  if (isDemoMode) {
+    tickets = (await getDemoDataset()).fuelTickets.filter((t) => t.ticket_date === date && Math.abs(t.amount_ttc - amount) < 0.005);
+  } else {
+    const sb = await createClient();
+    const { data } = await sb.from("fuel_tickets").select("*").eq("ticket_date", date).eq("amount_ttc", amount).limit(5);
+    tickets = (data ?? []).map(toTicket);
+  }
+  return ctx.isBoss ? tickets : tickets.filter((t) => t.driver_id === ctx.myDriverId);
 }
 
 export async function deleteTicketRecord(id: string): Promise<string | null> {

@@ -119,3 +119,15 @@ export function sanitizeReading(r: TicketReading): TicketReading {
       .filter((l) => l.trim()),
   };
 }
+
+/**
+ * La lecture concorde-t-elle avec ce qui est enregistré ? Sinon ses lignes ne
+ * servent plus à la retranscription du PDF (elle reprendrait l'ancien montant).
+ */
+export function readingAgrees(r: TicketReading, t: { ticketDate: string; amount: number; liters: number | null }): boolean {
+  const near = (a: number, b: number) => Math.abs(a - b) <= 0.01;
+  if (r.amount_ttc !== null && !near(r.amount_ttc, t.amount)) return false;
+  if (r.date !== null && r.date !== t.ticketDate) return false;
+  if (r.liters !== null && t.liters !== null && !near(r.liters, t.liters)) return false;
+  return true;
+}

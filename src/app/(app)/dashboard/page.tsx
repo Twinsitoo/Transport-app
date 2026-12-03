@@ -6,7 +6,7 @@ import { PageSkeleton } from "@/components/layout/shell-skeleton";
 import { DriverAvatar } from "@/components/trips/trip-log";
 import { requireRoute } from "@/lib/auth/session";
 import { getLogContext, listTrips, type TripRow } from "@/lib/data/trips";
-import { euro, liters, monthKey, monthLabel, placeShort, shiftMonth, sum, todayKey } from "@/lib/trips/format";
+import { euro, liters, monthKey, monthLabel, placeShort, shiftMonth, sum, ticketMismatch, todayKey } from "@/lib/trips/format";
 import { cn } from "@/lib/utils";
 
 export const metadata = { title: "Tableau de bord" };
@@ -52,7 +52,7 @@ async function Dashboard() {
           const dayList = list.filter(isToday);
           const missing = list.filter((t) => t.completed_at && t.tickets.length === 0 && t.start_date <= today).length;
           const toComplete = list.filter((t) => t.completed_at === null).length;
-          const toCheck = list.flatMap((t) => t.tickets).filter((x) => x.ocr_amount !== null && Math.abs(x.ocr_amount - x.amount_ttc) > 0.01).length;
+          const toCheck = list.flatMap((t) => t.tickets).filter(ticketMismatch).length;
           const dTotal = sum(list.map((t) => t.total));
           return (
             <section key={d.id} className="chamfer flex flex-col overflow-hidden rounded-xl border bg-card" style={{ borderTop: `3px solid ${d.color}` }}>

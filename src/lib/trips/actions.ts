@@ -5,6 +5,7 @@ import { triggerAutomation } from "@/lib/automations/trigger";
 import {
   deleteTicketRecord,
   deleteTripRecord,
+  findSimilarTickets,
   getLogContext,
   getTicket,
   getTrip,
@@ -17,8 +18,8 @@ import {
   type TripWrite,
 } from "@/lib/data/trips";
 import { isDemoMode } from "@/lib/demo/store";
-import { FUEL_TYPES, normalizePlate } from "./format";
-import { isTicketOcrConfigured, readTicketImage, sanitizeReading, type TicketReading } from "./ticket-ocr";
+import { euro, FUEL_TYPES, normalizePlate, placeShort, shortDate } from "./format";
+import { isTicketOcrConfigured, readingAgrees, readTicketImage, sanitizeReading, type TicketReading } from "./ticket-ocr";
 
 type Result<T = undefined> = { ok: true; data?: T } | { ok: false; error: string };
 
@@ -152,6 +153,22 @@ export async function readTicket(dataUrl: string): Promise<{ ok: true; data: Tic
   return data ? { ok: true, data } : { ok: false, error: "unreadable" };
 }
 
+/**
+ * Doublon probable : un ticket du même jour et du même montant existe déjà
+ * (avec la même heure si la lecture IA l'a relevée sur les deux).
+ */
+export async function checkDuplicateTicket(input: { ticketDate: string; amount: number; time?: string | null }): Promise<string | null> {
+  if (!isDate(input.ticketDate) || !Number.isFinite(input.amount)) return null;
+  const same = (await findSimilarTickets(input.ticketDate, Math.round(input.amount * 100) / 100)).find(
+    (t) => !input.time || !t.ocr_data?.time || t.ocr_data.time === input.time,
+  );
+  if (!same) return null;
+  const trip = await getTrip(same.trip_id);
+  return `Un ticket de ${euro(same.amount_ttc)} du ${shortDate(same.ticket_date)} est déjà enregistré${
+    trip ? ` (trajet ${placeShort(trip.departure)} → ${placeShort(trip.destination)}, ${trip.driver_name})` : ""
+  }. Est-ce le même ticket ?`;
+}
+
 function validTicket(input: TicketInput): string | null {
   if (!isDate(input.ticketDate)) return "Date du ticket invalide.";
   if (!Number.isFinite(input.amount) || input.amount <= 0 || input.amount > 5000) return "Montant du ticket invalide.";
@@ -184,7 +201,8 @@ export async function addTicket(input: TicketInput): Promise<Result<{ id: string
       station: clean(input.station, 120) || null,
       fuel_type: input.fuelType || null,
       image_path: path,
-      ...(ocr && { ocr_data: ocr, ocr_status: "done" as const, ocr_amount: ocr.amount_ttc }),
+      // Lignes lues gardées pour le PDF seulement si elles concordent avec la saisie.
+      ...(ocr && { ocr_data: readingAgrees(ocr, input) ? ocr : null, ocr_status: "done" as const, ocr_amount: ocr.amount_ttc }),
     },
     trip,
     ctx.user,
@@ -218,7 +236,9 @@ export async function editTicket(id: string, input: TicketInput): Promise<Result
   if (!found) return { ok: false, error: "Ticket introuvable." };
   const err = validTicket(input);
   if (err) return { ok: false, error: err };
+  const ocr = found.ticket.ocr_data;
   await updateTicket(id, {
+    ...(ocr && !readingAgrees(ocr, input) && { ocr_data: null }),
     ticket_date: input.ticketDate,
     amount_ttc: Math.round(input.amount * 100) / 100,
     liters: input.liters === null ? null : Math.round(input.liters * 100) / 100,
