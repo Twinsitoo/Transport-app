@@ -257,9 +257,10 @@ export async function deleteTripRecord(id: string): Promise<string[]> {
 }
 
 export type TicketWrite = Pick<FuelTicket, "ticket_date" | "amount_ttc" | "liters" | "station" | "fuel_type">;
+type TicketOcr = Pick<FuelTicket, "ocr_status" | "ocr_amount" | "ocr_data">;
 
 export async function insertTicket(
-  row: TicketWrite & { trip_id: string; image_path: string },
+  row: TicketWrite & Partial<TicketOcr> & { trip_id: string; image_path: string },
   trip: Trip,
   user: SessionUser,
 ): Promise<string> {
@@ -273,6 +274,7 @@ export async function insertTicket(
         driver_id: trip.driver_id,
         ocr_status: null,
         ocr_amount: null,
+        ...row,
         created_at: new Date().toISOString(),
       });
       return id;
@@ -376,6 +378,7 @@ export function ticketTranscriptImage(ticket: FuelTicket): TicketImage | null {
   if (ticket.image_path.startsWith("demo:receipt:")) return null;
   const url = receiptDataUrl(
     transcriptReceiptLines({
+      ocr: ticket.ocr_data ?? null,
       station: ticket.station,
       date: ticket.ticket_date,
       fuel: ticket.fuel_type,

@@ -23,6 +23,9 @@ const GLYPHS: Record<string, number[]> = {
   ".": [0, 0, 0, 0, 0, 12, 12], ",": [0, 0, 0, 0, 12, 4, 8], ":": [0, 12, 12, 0, 12, 12, 0],
   "/": [0, 1, 2, 4, 8, 16, 0], "-": [0, 0, 0, 31, 0, 0, 0], "*": [0, 4, 21, 14, 21, 4, 0],
   "%": [24, 25, 2, 4, 8, 19, 3], "=": [0, 0, 31, 0, 31, 0, 0], " ": [0, 0, 0, 0, 0, 0, 0],
+  "(": [2, 4, 8, 8, 8, 4, 2], ")": [8, 4, 2, 2, 2, 4, 8], "#": [10, 10, 31, 10, 31, 10, 10],
+  "+": [0, 4, 4, 31, 4, 4, 0], "'": [4, 4, 8, 0, 0, 0, 0], "&": [12, 18, 20, 8, 21, 18, 13],
+  "!": [4, 4, 4, 4, 4, 0, 4], "?": [14, 17, 1, 2, 4, 0, 4], "_": [0, 0, 0, 0, 0, 0, 31],
 };
 
 const CRC_TABLE = Array.from({ length: 256 }, (_, n) => {
@@ -65,6 +68,7 @@ function encodePng(width: number, height: number, pixels: Uint8Array) {
 }
 
 const COLS = 28;
+const MAX_COLS = 40;
 const SCALE = 2;
 const CHAR_W = 6 * SCALE;
 const LINE_H = 11 * SCALE;
@@ -72,7 +76,8 @@ const MARGIN = 18;
 
 /** Lignes de texte → URL de données PNG (ticket blanc, encre gris foncé). */
 export function receiptDataUrl(lines: string[], seed = 1): string {
-  const width = COLS * CHAR_W + MARGIN * 2;
+  const cols = Math.min(MAX_COLS, Math.max(COLS, ...lines.map((l) => l.length)));
+  const width = cols * CHAR_W + MARGIN * 2;
   const height = lines.length * LINE_H + MARGIN * 2;
   const px = new Uint8Array(width * height);
   // Papier légèrement grisé et irrégulier (grain du scan)
@@ -81,7 +86,7 @@ export function receiptDataUrl(lines: string[], seed = 1): string {
   for (let i = 0; i < px.length; i++) px[i] = 246 + noise();
 
   lines.forEach((line, row) => {
-    const text = line.toUpperCase().slice(0, COLS);
+    const text = line.toUpperCase().slice(0, cols);
     for (let c = 0; c < text.length; c++) {
       const g = GLYPHS[text[c]] ?? GLYPHS[" "];
       const ox = MARGIN + c * CHAR_W;
@@ -139,6 +144,8 @@ export function fuelReceiptLines(t: {
  * inconnues sont omises).
  */
 export function transcriptReceiptLines(t: {
+  /** Lecture IA : les lignes imprimées du ticket, recopiées telles quelles. */
+  ocr?: { lines: string[] } | null;
   station: string | null;
   date: string; // AAAA-MM-JJ
   fuel: string | null;
@@ -146,6 +153,7 @@ export function transcriptReceiptLines(t: {
   amount: number;
 }): string[] {
   const ascii = (v: string) => v.normalize("NFD").replace(/[̀-ͯ]/g, "").toUpperCase();
+  if (t.ocr?.lines?.length) return ocrLines(t.ocr.lines);
   const [name, city] = (t.station ?? "").split(" - ").map((v) => ascii(v.trim()));
   const [y, m, d] = t.date.split("-");
   const lines: string[] = [];
@@ -162,4 +170,41 @@ export function transcriptReceiptLines(t: {
   lines.push(pad("TOTAL TTC", `${fr(t.amount)} EUR`));
   lines.push(pad("DONT TVA 20%", `${fr(t.amount - t.amount / 1.2)} EUR`));
   return lines;
+}
+
+/** Lignes lues par l'IA → lignes affichables (police limitée, 40 colonnes max, en-tête centré). */
+function ocrLines(raw: string[]): string[] {
+  const W = Math.min(MAX_COLS, Math.max(COLS, ...raw.map((l) => l.trim().length)));
+  const out: string[] = [];
+  let header = true;
+  for (const r of raw) {
+    let l = r
+      .replace(/€/g, "EUR")
+      .normalize("NFD")
+      .replace(/[̀-ͯ]/g, "")
+      .toUpperCase()
+      .replace(/\s+/g, " ")
+      .trim();
+    l = [...l].map((ch) => (ch in GLYPHS ? ch : " ")).join("").trimEnd();
+    if (/\d/.test(l)) header = false;
+    // Séparateurs (----, ====, ****) étendus à toute la largeur.
+    if (/^([-=*_])\1{3,}$/.test(l)) {
+      out.push(l[0].repeat(W));
+      continue;
+    }
+    while (l.length > W) {
+      const sp = l.lastIndexOf(" ", W);
+      const cut = sp > W / 2 ? sp : W;
+      out.push(l.slice(0, cut).trimEnd());
+      l = l.slice(cut).trimStart();
+    }
+    // Libellé à gauche, montant aligné à droite (« TOTAL TTC      78,15 EUR »).
+    const amount = !header && /^(.*[A-Z%)])\s+(-?\d+(?:[.,]\d{1,3})?\s?(?:EUR(?:\/L)?|L)?)$/.exec(l);
+    if (amount && amount[1].length + amount[2].length < W) {
+      out.push(amount[1] + " ".repeat(W - amount[1].length - amount[2].length) + amount[2]);
+      continue;
+    }
+    out.push(header ? " ".repeat(Math.max(0, Math.floor((W - l.length) / 2))) + l : l);
+  }
+  return out;
 }

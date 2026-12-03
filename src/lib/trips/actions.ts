@@ -18,6 +18,7 @@ import {
 } from "@/lib/data/trips";
 import { isDemoMode } from "@/lib/demo/store";
 import { FUEL_TYPES, normalizePlate } from "./format";
+import { isTicketOcrConfigured, readTicketImage, sanitizeReading, type TicketReading } from "./ticket-ocr";
 
 type Result<T = undefined> = { ok: true; data?: T } | { ok: false; error: string };
 
@@ -134,7 +135,22 @@ export type TicketInput = {
   fuelType: string;
   /** Scan envoyé (obligatoire à la création). */
   imagePath?: string;
+  /** Lecture IA faite pendant le scan (lignes du ticket pour la retranscription). */
+  ocr?: TicketReading | null;
 };
+
+/**
+ * Lecture automatique d'un ticket par l'IA (photo redressée, en URL de données).
+ * « off » : clé ANTHROPIC_API_KEY absente, la saisie reste manuelle.
+ */
+export async function readTicket(dataUrl: string): Promise<{ ok: true; data: TicketReading } | { ok: false; error: "off" | "unreadable" }> {
+  await getLogContext();
+  if (!isTicketOcrConfigured()) return { ok: false, error: "off" };
+  const m = /^data:(image\/(?:jpeg|png|webp));base64,([A-Za-z0-9+/=]+)$/.exec(dataUrl);
+  if (!m || dataUrl.length > 3_500_000) return { ok: false, error: "unreadable" };
+  const data = await readTicketImage(m[2], m[1] as "image/jpeg" | "image/png" | "image/webp");
+  return data ? { ok: true, data } : { ok: false, error: "unreadable" };
+}
 
 function validTicket(input: TicketInput): string | null {
   if (!isDate(input.ticketDate)) return "Date du ticket invalide.";
@@ -157,6 +173,7 @@ export async function addTicket(input: TicketInput): Promise<Result<{ id: string
     ? /^data:image\/(jpeg|png|webp);base64,/.test(path) && path.length < 3_000_000
     : path.startsWith(`${ctx.user.companyId}/${trip.driver_id}/`) && !path.includes("..");
   if (!okPath) return { ok: false, error: "Le scan du ticket est manquant." };
+  const ocr = input.ocr && Array.isArray(input.ocr.lines) ? sanitizeReading(input.ocr) : null;
 
   const id = await insertTicket(
     {
@@ -167,10 +184,15 @@ export async function addTicket(input: TicketInput): Promise<Result<{ id: string
       station: clean(input.station, 120) || null,
       fuel_type: input.fuelType || null,
       image_path: path,
+      ...(ocr && { ocr_data: ocr, ocr_status: "done" as const, ocr_amount: ocr.amount_ttc }),
     },
     trip,
     ctx.user,
   );
+  if (ocr) {
+    refresh();
+    return { ok: true, data: { id } };
+  }
 
   // Lecture automatique (n8n) pour contrôler le montant saisi.
   const res = await triggerAutomation(

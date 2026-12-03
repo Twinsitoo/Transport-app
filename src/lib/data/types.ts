@@ -494,5 +494,7 @@ export type FuelTicket = {
   image_path: string;
   ocr_status: "pending" | "done" | "error" | null;
   ocr_amount: number | null;
+  /** Lecture IA du ticket (lignes imprimées, heure, pompe…), absente si non lue. */
+  ocr_data?: import("@/lib/trips/ticket-ocr").TicketReading | null;
   created_at: string;
 };

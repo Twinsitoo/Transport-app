@@ -1,13 +1,14 @@
 "use client";
 
-import { Camera, Check, ImageUp, Loader2, RotateCcw, Save, ScanLine } from "lucide-react";
+import { Camera, Check, ImageUp, Loader2, RotateCcw, Save, ScanLine, Sparkles } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, useTransition } from "react";
 import { toast } from "sonner";
 import { FormMessage } from "@/components/forms/field";
 import { GlassCard } from "@/components/glass";
 import { Button } from "@/components/ui/button";
-import { addTicket } from "@/lib/trips/actions";
+import { addTicket, readTicket } from "@/lib/trips/actions";
+import type { TicketReading } from "@/lib/trips/ticket-ocr";
 import { applyFilter, detectQuad, outputSize, warp, type Pt, type ScanFilter } from "@/lib/trips/scan";
 import { decodeImage, looksLikeImage, uploadFile } from "@/lib/upload";
 import { cn } from "@/lib/utils";
@@ -28,6 +29,33 @@ const FILTERS: { key: ScanFilter; label: string }[] = [
 ];
 
 const MAX_SOURCE = 2000;
+const MAX_OCR = 1600;
+
+const frNum = (n: number) => String(n).replace(".", ",");
+
+/** Champs pré-remplis à partir de la lecture IA (le conducteur peut corriger). */
+function fromReading(v: TicketValues, r: TicketReading): TicketValues {
+  const station = [r.station, r.city].filter(Boolean).join(" - ");
+  return {
+    ...v,
+    date: r.date ?? v.date,
+    amount: r.amount_ttc !== null ? frNum(r.amount_ttc) : v.amount,
+    liters: r.liters !== null ? frNum(r.liters) : v.liters,
+    station: station || v.station,
+    fuel: r.fuel ?? v.fuel,
+  };
+}
+
+/** Image redressée (couleur) réduite, en JPEG, pour la lecture IA. */
+function ocrDataUrl(img: ImageData) {
+  const full = canvasFrom(img);
+  const k = Math.min(1, MAX_OCR / Math.max(img.width, img.height));
+  const c = document.createElement("canvas");
+  c.width = Math.round(img.width * k);
+  c.height = Math.round(img.height * k);
+  c.getContext("2d")!.drawImage(full, 0, 0, c.width, c.height);
+  return c.toDataURL("image/jpeg", 0.85);
+}
 
 function canvasFrom(img: ImageData) {
   const c = document.createElement("canvas");
@@ -65,6 +93,9 @@ export function TicketScanner({
   const [result, setResult] = useState<{ url: string; blob: Blob } | null>(null);
   const [values, setValues] = useState<TicketValues>(() => emptyTicketValues(trip.start_date));
   const [count, setCount] = useState(0);
+  const [ocr, setOcr] = useState<TicketReading | null>(null);
+  const [reading, setReading] = useState<"idle" | "busy" | "done" | "fail">("idle");
+  const readId = useRef(0);
 
   const source = useRef<ImageData | null>(null);
   const warped = useRef<ImageData | null>(null);
@@ -84,7 +115,31 @@ export function TicketScanner({
     setQuad([]);
     setError(null);
     setValues(emptyTicketValues(trip.start_date));
+    setOcr(null);
+    setReading("idle");
+    readId.current++;
     setStep("capture");
+  };
+
+  // Lecture IA du ticket redressé : pré-remplit les champs et garde les lignes pour le PDF.
+  const readAuto = async (img: ImageData) => {
+    const id = ++readId.current;
+    setReading("busy");
+    setOcr(null);
+    try {
+      const res = await readTicket(ocrDataUrl(img));
+      if (id !== readId.current) return;
+      if (!res.ok) {
+        setReading(res.error === "off" ? "idle" : "fail");
+        return;
+      }
+      setOcr(res.data);
+      setValues((v) => fromReading(v, res.data));
+      setReading("done");
+    } catch (e) {
+      console.error("Lecture du ticket", e);
+      if (id === readId.current) setReading("fail");
+    }
   };
 
   const onFile = async (file: File | undefined) => {
@@ -149,6 +204,7 @@ export function TicketScanner({
     await render(filter);
     setBusy(false);
     setStep("details");
+    void readAuto(warped.current);
   };
 
   const changeFilter = async (f: ScanFilter) => {
@@ -191,6 +247,7 @@ export function TicketScanner({
           ...ticketInput(values),
           tripId: trip.id,
           imagePath: path,
+          ocr,
         });
         if (!res.ok) {
           setError(res.error);
@@ -350,15 +407,30 @@ export function TicketScanner({
           </GlassCard>
 
           <GlassCard className="space-y-4">
+            {reading !== "idle" && (
+              <p
+                className={cn(
+                  "flex items-center gap-2 rounded-lg px-3 py-2 text-xs",
+                  reading === "fail" ? "bg-amber-500/10 text-amber-700 dark:text-amber-400" : "bg-primary/10 text-foreground",
+                )}
+              >
+                {reading === "busy" ? <Loader2 className="size-3.5 animate-spin" /> : <Sparkles className="size-3.5" />}
+                {reading === "busy"
+                  ? "Lecture du ticket…"
+                  : reading === "done"
+                    ? "Ticket lu automatiquement : vérifiez les champs."
+                    : "Lecture automatique impossible : saisissez les champs."}
+              </p>
+            )}
             <TicketFields values={values} onChange={setValues} />
           </GlassCard>
 
           {error && <FormMessage type="error">{error}</FormMessage>}
           <div className="flex flex-col gap-2 sm:flex-row sm:justify-end">
-            <Button variant="outline" className="h-11 rounded-xl" disabled={pending} onClick={() => save(true)}>
+            <Button variant="outline" className="h-11 rounded-xl" disabled={pending || reading === "busy"} onClick={() => save(true)}>
               <ScanLine /> Enregistrer et scanner un autre
             </Button>
-            <Button className="h-11 rounded-xl px-5" disabled={pending} onClick={() => save(false)}>
+            <Button className="h-11 rounded-xl px-5" disabled={pending || reading === "busy"} onClick={() => save(false)}>
               {pending ? <Loader2 className="animate-spin" /> : <Save />} Enregistrer le ticket
             </Button>
           </div>
