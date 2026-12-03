@@ -101,6 +101,8 @@ export const listUsers = cache(async (): Promise<{ users: UserRow[]; drivers: Dr
  * Invite un utilisateur : email d'invitation Supabase (lien → /auth/confirm → choix du mot de passe),
  * puis rôle, entreprise et fiche chauffeur éventuelle.
  */
+const DRIVER_COLORS = ["#22d3ee", "#f472b6", "#a78bfa", "#34d399", "#fbbf24", "#60a5fa"];
+
 export async function inviteUserRecord(input: { email: string; fullName: string; role: Role; driverId: string | null }) {
   const me = await requireRole([]);
   if (isDemoMode) {
@@ -109,6 +111,26 @@ export async function inviteUserRecord(input: { email: string; fullName: string;
       const id = demoId();
       ds.profiles.push({ id, company_id: ds.company.id, role: input.role, full_name: input.fullName, email: input.email, phone: null, is_active: true });
       if (input.driverId) Object.assign(ds.drivers.find((d) => d.id === input.driverId) ?? {}, { profile_id: id });
+      else if (input.role === "chauffeur") {
+        // Pas de fiche existante : on crée la fiche conducteur du journal des trajets.
+        const [first, ...rest] = input.fullName.split(" ");
+        ds.drivers.push({
+          id: demoId(),
+          company_id: ds.company.id,
+          profile_id: id,
+          first_name: first,
+          last_name: rest.join(" "),
+          full_name: input.fullName,
+          phone: null,
+          email: input.email,
+          license_expiry: null,
+          fimo_fco_expiry: null,
+          medical_expiry: null,
+          driver_card_expiry: null,
+          status: "actif",
+          color: DRIVER_COLORS[ds.drivers.length % DRIVER_COLORS.length],
+        });
+      }
     });
     return;
   }
@@ -123,6 +145,18 @@ export async function inviteUserRecord(input: { email: string; fullName: string;
   await admin.auth.admin.updateUserById(id, { app_metadata: { role: input.role, company_id: me.companyId } });
   await admin.from("profiles").update({ role: input.role, company_id: me.companyId, full_name: input.fullName }).eq("id", id);
   if (input.driverId) await admin.from("drivers").update({ profile_id: id }).eq("id", input.driverId).eq("company_id", me.companyId);
+  else if (input.role === "chauffeur") {
+    const [first, ...rest] = input.fullName.split(" ");
+    const { count } = await admin.from("drivers").select("id", { count: "exact", head: true }).eq("company_id", me.companyId);
+    await admin.from("drivers").insert({
+      company_id: me.companyId,
+      profile_id: id,
+      first_name: first,
+      last_name: rest.join(" "),
+      email: input.email,
+      color: DRIVER_COLORS[(count ?? 0) % DRIVER_COLORS.length],
+    });
+  }
 }
 
 async function assertNotLastAdmin(userId: string, nextRole: Role | null, nextActive: boolean | null) {

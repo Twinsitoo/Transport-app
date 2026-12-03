@@ -53,7 +53,7 @@ const check = (label, cond, extra = "") => {
 const [admin] = await q(`insert into auth.users (email) values ('admin@test.fr') returning id`);
 const co = (await q(`select company_id, role from public.profiles where id = $1`, [admin.id]))[0];
 check("1er utilisateur = admin + entreprise créée", co.role === "admin");
-check("11 automatisations par défaut", (await q(`select count(*)::int n from public.automations`))[0].n === 11);
+check("12 automatisations par défaut", (await q(`select count(*)::int n from public.automations`))[0].n === 12);
 check("3 règles tarifaires", (await q(`select count(*)::int n from public.pricing_rules`))[0].n === 3);
 
 const mk = async (email, role) => (await q(
@@ -143,6 +143,39 @@ await as(admin.id, async () => {
   check("CA mensuel", rev.length === 1 && Number(rev[0].transport_ht) === 450, JSON.stringify(rev));
   const a = await q(`select type from public.v_alerts`);
   check("admin : alertes (chauffeur, porteur)", a.some((x) => x.type === "driver_document") && a.some((x) => x.type === "truck_deadline"));
+});
+
+
+// --- Journal des trajets et tickets carburant
+const andy = await mk("andy@test.fr", "chauffeur");
+const trip = await as(admin.id, async () => {
+  const [dA] = await q(`insert into public.drivers (company_id, profile_id, first_name, last_name) values ($1, $2, 'Andy', '') returning id`, [co.company_id, andy]);
+  const [dK] = await q(`select id from public.drivers where profile_id = $1`, [chauffeur]);
+  const [t1] = await q(`insert into public.trips (company_id, driver_id, start_date, departure, destination, vehicle_plate, vehicle_model)
+    values ($1,$2,current_date,'Lyon','Grenoble','AB-123-CD','Peugeot 308 SW 1.5 BlueHDi') returning id`, [co.company_id, dK.id]);
+  const [t2] = await q(`insert into public.trips (company_id, driver_id, start_date, departure, destination, vehicle_plate, vehicle_model)
+    values ($1,$2,current_date,'Lyon','Annecy','EF-456-GH','Renault Clio V') returning id`, [co.company_id, dA.id]);
+  return { t1: t1.id, t2: t2.id, dK: dK.id, dA: dA.id };
+});
+await as(andy, async () => {
+  const ts = await q(`select id from public.trips`);
+  check("conducteur : ne voit que ses trajets", ts.length === 1 && ts[0].id === trip.t2);
+  const [tk] = await q(`insert into public.fuel_tickets (company_id, trip_id, driver_id, ticket_date, amount_ttc, image_path)
+    values ($1,$2,$3,current_date,82.35,'x/y/ticket.jpg') returning driver_id`, [co.company_id, trip.t2, trip.dK]);
+  check("ticket : conducteur forcé à celui du trajet", tk.driver_id === trip.dA);
+  await expectFail("conducteur : ticket sur le trajet d'un autre", () =>
+    q(`insert into public.fuel_tickets (company_id, trip_id, driver_id, ticket_date, amount_ttc, image_path) values ($1,$2,$3,current_date,10,'z')`, [co.company_id, trip.t1, trip.dA]));
+  await expectFail("conducteur : trajet au nom d'un autre", () =>
+    q(`insert into public.trips (company_id, driver_id, start_date, departure, destination, vehicle_plate, vehicle_model) values ($1,$2,current_date,'A','B','C','D')`, [co.company_id, trip.dK]));
+});
+await as(chauffeur, async () => {
+  check("autre conducteur : ne voit pas les tickets d'Andy", (await q(`select id from public.fuel_tickets`)).length === 0);
+});
+await as(admin.id, async () => {
+  check("patron : voit tous les trajets", (await q(`select id from public.trips`)).length === 2);
+  await q(`update public.trips set driver_id = $1 where id = $2`, [trip.dK, trip.t2]);
+  const [tk] = await q(`select driver_id from public.fuel_tickets where trip_id = $1`, [trip.t2]);
+  check("changement de conducteur : les tickets suivent", tk.driver_id === trip.dK);
 });
 
 // Isolation entre entreprises

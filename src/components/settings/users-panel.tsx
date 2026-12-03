@@ -6,16 +6,16 @@ import { toast } from "sonner";
 import { Field, inputClass } from "@/components/forms/field";
 import { GlassCard, GlassCardHeader } from "@/components/glass";
 import { Button } from "@/components/ui/button";
-import { ROLE_LABELS, ROLES, type Role } from "@/lib/auth/roles";
+import { ACTIVE_ROLES, ROLE_LABELS, type Role } from "@/lib/auth/roles";
 import type { DriverOption, UserRow } from "@/lib/data/settings";
 import { changeUserActive, changeUserRole, inviteUser, linkDriver } from "@/lib/settings/actions";
 import { cn } from "@/lib/utils";
 
 const ROLE_HINTS: Record<Role, string> = {
-  admin: "Accès complet, paramètres et automatisations",
+  admin: "Patron : voit tous les trajets, tickets et relevés",
   exploitant: "Demandes, missions, planning, flotte, factures transport",
   commercial_vo: "Stock VO, achats, ventes, factures VO",
-  chauffeur: "Ses missions uniquement (vue mobile)",
+  chauffeur: "Ses trajets et ses tickets uniquement (vue mobile)",
 };
 
 function initials(name: string) {
@@ -31,7 +31,7 @@ function initials(name: string) {
 export function UsersPanel({ users, drivers, demo }: { users: UserRow[]; drivers: DriverOption[]; demo: boolean }) {
   const [email, setEmail] = useState("");
   const [name, setName] = useState("");
-  const [role, setRole] = useState<Role>("exploitant");
+  const [role, setRole] = useState<Role>("chauffeur");
   const [driverId, setDriverId] = useState("");
   const [inviting, startInvite] = useTransition();
   const [busy, startBusy] = useTransition();
@@ -73,7 +73,7 @@ export function UsersPanel({ users, drivers, demo }: { users: UserRow[]; drivers
                   title={u.is_self ? "Vous ne pouvez pas modifier votre propre rôle" : undefined}
                   onChange={(e) => run(() => changeUserRole(u.id, e.target.value as Role), `Rôle mis à jour : ${ROLE_LABELS[e.target.value as Role]}`)}
                 >
-                  {ROLES.map((r) => (
+                  {[...new Set<Role>([...ACTIVE_ROLES, u.role])].map((r) => (
                     <option key={r} value={r}>
                       {ROLE_LABELS[r]}
                     </option>
@@ -141,7 +141,7 @@ export function UsersPanel({ users, drivers, demo }: { users: UserRow[]; drivers
           </Field>
           <Field label="Rôle">
             <select className={inputClass} value={role} onChange={(e) => setRole(e.target.value as Role)}>
-              {ROLES.map((r) => (
+              {ACTIVE_ROLES.map((r) => (
                 <option key={r} value={r}>
                   {ROLE_LABELS[r]}
                 </option>
@@ -152,7 +152,7 @@ export function UsersPanel({ users, drivers, demo }: { users: UserRow[]; drivers
           {role === "chauffeur" && (
             <Field label="Fiche chauffeur">
               <select className={inputClass} value={driverId} onChange={(e) => setDriverId(e.target.value)}>
-                <option value="">— Lier plus tard —</option>
+                <option value="">— Créer sa fiche automatiquement —</option>
                 {freeDrivers.map((d) => (
                   <option key={d.id} value={d.id}>
                     {d.full_name}

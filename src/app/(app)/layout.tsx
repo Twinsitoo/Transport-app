@@ -9,7 +9,7 @@ async function AuthenticatedShell({ children }: { children: React.ReactNode }) {
   const user = await requireUser();
   return (
     <AppShell
-      user={{ fullName: user.fullName, email: user.email, role: user.role, companyName: user.companyName }}
+      user={{ id: user.id, fullName: user.fullName, email: user.email, role: user.role, companyName: user.companyName }}
       demo={isDemoMode}
     >
       {children}

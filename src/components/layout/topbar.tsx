@@ -19,7 +19,7 @@ export function Topbar({ user, role, demo = false }: { user: CurrentUser; role: 
           <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
           <input
             type="search"
-            placeholder="Rechercher une mission, un véhicule, un client…"
+            placeholder="Rechercher un trajet, une immatriculation, un modèle…"
             className="h-9 w-full rounded-xl border border-border bg-foreground/[0.04] pr-3 pl-9 text-sm outline-none placeholder:text-muted-foreground focus:border-ring/60 focus:ring-2 focus:ring-ring/30"
           />
         </label>
@@ -27,7 +27,7 @@ export function Topbar({ user, role, demo = false }: { user: CurrentUser; role: 
         <div className="ml-auto flex items-center gap-1">
           {demo && (
             <div className="mr-1">
-              <DemoBadge role={role} />
+              <DemoBadge userId={user.id} />
             </div>
           )}
           <Button variant="ghost" size="icon" className="relative rounded-xl" aria-label="Notifications">

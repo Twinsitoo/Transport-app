@@ -1,18 +1,4 @@
-import {
-  CalendarDays,
-  CarFront,
-  Factory,
-  IdCard,
-  Inbox,
-  LayoutDashboard,
-  Receipt,
-  Route,
-  Settings,
-  Truck,
-  Users,
-  Workflow,
-  type LucideIcon,
-} from "lucide-react";
+import { LayoutDashboard, Route, Settings, type LucideIcon } from "lucide-react";
 import type { Role } from "@/lib/auth/roles";
 
 export type NavItem = {
@@ -26,46 +12,23 @@ export type NavItem = {
 
 export type NavGroup = { label: string; items: NavItem[] };
 
-const ALL: readonly Role[] = ["admin", "exploitant", "commercial_vo"];
-
+/**
+ * Menu recentré sur le journal des trajets et les tickets carburant.
+ * Les modules transport, VO et facturation restent dans le code (accessibles
+ * au patron par leur adresse) mais ne sont plus proposés dans le menu.
+ */
 export const NAV_GROUPS: NavGroup[] = [
   {
     label: "Pilotage",
-    items: [{ label: "Tableau de bord", href: "/dashboard", icon: LayoutDashboard, roles: ALL }],
+    items: [{ label: "Tableau de bord", href: "/dashboard", icon: LayoutDashboard, roles: ["exploitant"] }],
   },
   {
-    label: "Transport",
-    items: [
-      { label: "Demandes", href: "/transport/demandes", icon: Inbox, roles: ["exploitant"], accent: "transport" },
-      { label: "Missions", href: "/transport/missions", icon: Route, roles: ["exploitant"], accent: "transport" },
-      { label: "Planning", href: "/planning", icon: CalendarDays, roles: ["exploitant"], accent: "transport" },
-    ],
-  },
-  {
-    label: "Véhicules d'occasion",
-    items: [{ label: "Stock VO", href: "/vehicules", icon: CarFront, roles: ["commercial_vo"], accent: "vo" }],
-  },
-  {
-    label: "Relations",
-    items: [
-      { label: "Clients", href: "/clients", icon: Users, roles: ALL },
-      { label: "Fournisseurs", href: "/fournisseurs", icon: Factory, roles: ["commercial_vo", "exploitant"] },
-    ],
-  },
-  {
-    label: "Ressources",
-    items: [
-      { label: "Flotte", href: "/flotte", icon: Truck, roles: ["exploitant"] },
-      { label: "Chauffeurs", href: "/chauffeurs", icon: IdCard, roles: ["exploitant"] },
-    ],
+    label: "Activité",
+    items: [{ label: "Trajets & carburant", href: "/trajets", icon: Route, roles: ["exploitant"], accent: "transport" }],
   },
   {
     label: "Gestion",
-    items: [
-      { label: "Facturation", href: "/facturation", icon: Receipt, roles: ["exploitant", "commercial_vo"] },
-      { label: "Automatisations", href: "/automatisations", icon: Workflow, roles: [] },
-      { label: "Paramètres", href: "/parametres", icon: Settings, roles: [] },
-    ],
+    items: [{ label: "Paramètres", href: "/parametres", icon: Settings, roles: [] }],
   },
 ];
 

@@ -52,18 +52,21 @@ export const getCurrentUser = cache(async (): Promise<SessionUser | null> => {
   };
 });
 
-/** Mode démo : utilisateur simulé, rôle choisi via le cookie demo_role (admin par défaut). */
+/** Mode démo : personne simulée via le cookie demo_role (id de profil ou rôle ; le patron par défaut). */
 async function getDemoUser(): Promise<SessionUser> {
   const store = await cookies();
-  const raw = store.get(DEMO_ROLE_COOKIE)?.value as Role | undefined;
-  const role: Role = raw && ROLES.includes(raw) ? raw : "admin";
+  const raw = store.get(DEMO_ROLE_COOKIE)?.value;
   const { profiles, company } = await getDemoDataset();
-  const profile = profiles.find((p) => p.role === role) ?? profiles[0];
+  const profile =
+    profiles.find((p) => p.id === raw) ??
+    (raw && ROLES.includes(raw as Role) ? profiles.find((p) => p.role === raw) : undefined) ??
+    profiles.find((p) => p.role === "admin") ??
+    profiles[0];
   return {
     id: profile.id,
     email: profile.email,
     fullName: profile.full_name,
-    role,
+    role: profile.role as Role,
     companyId: company.id,
     companyName: company.name,
   };

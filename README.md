@@ -30,7 +30,8 @@ l'application tourne en **mode démo** :
 - données d'exemple réalistes générées à la volée (`src/lib/demo/dataset.ts`) : 8 clients,
   5 fournisseurs, 3 chauffeurs, 3 porteurs, 20 missions, 25 véhicules (15 en stock, 10 vendus),
   12 mois de factures — dates relatives au jour courant ;
-- le badge **Mode démo** (barre du haut) permet de visiter l'app avec chaque rôle ;
+- le badge **Mode démo** (barre du haut) permet de visiter l'app en tant que **Kevin** (patron), **Elodie** ou **Andy** (conducteurs) ;
+- deux mois de trajets et de tickets carburant générés (scans de tickets dessinés à la volée) ;
 - rien n'est enregistré.
 
 Le mode démo se désactive automatiquement dès que Supabase est configuré.
@@ -56,6 +57,10 @@ npm run users:test   # crée les comptes de test (après création du compte adm
 | 7 | Automatisations | ✅ |
 | 8 | Paramètres | ✅ |
 | 9 | Vue mobile chauffeur | ✅ |
+| 10 | Journal des trajets et tickets carburant (demandes de Kevin) | ✅ |
+
+> **Recentrage (module 10)** : le menu ne montre plus que le tableau de bord, les trajets & carburant et les paramètres.
+> Les modules transport, VO et facturation restent dans le code (pages accessibles par leur adresse) mais sont masqués.
 
 ## Transport
 
@@ -141,17 +146,33 @@ npm run users:test   # crée les comptes de test (après création du compte adm
 
 ## Paramètres
 
-Page `/parametres` (administrateur uniquement), en onglets (`?onglet=entreprise|facturation|tarifs|webhooks|utilisateurs`) :
+Page `/parametres` (patron uniquement), en onglets (`?onglet=entreprise|webhooks|utilisateurs`) :
 
 - **Entreprise** : raison sociale, forme juridique, SIRET (contrôle de Luhn), RCS, APE, TVA intracommunautaire, capital, coordonnées, logo (bucket `company-assets`, repris sur les devis et factures PDF).
-- **Facturation** : IBAN (contrôle modulo 97), BIC, banque, délai de paiement, taux de pénalité, TVA par défaut, préfixes de numérotation, mentions légales libres, seuil de stock dormant.
-- **Grille tarifaire** : les 3 formules (porte-voitures, plateau, convoyage) avec forfait, prix au km, plancher, coefficient urgence, remise véhicule supplémentaire, supplément non roulant, et un simulateur de prix en direct.
+- *(masqué depuis le module 10)* **Facturation** : IBAN (contrôle modulo 97), BIC, banque, délai de paiement, taux de pénalité, TVA par défaut, préfixes de numérotation, mentions légales libres, seuil de stock dormant.
+- *(masqué depuis le module 10)* **Grille tarifaire** : les 3 formules (porte-voitures, plateau, convoyage) avec forfait, prix au km, plancher, coefficient urgence, remise véhicule supplémentaire, supplément non roulant, et un simulateur de prix en direct.
 - **Webhooks n8n** : état des secrets (`N8N_WEBHOOK_SECRET`, `CRON_SECRET`), adresse de retour à copier, URL de chaque automatisation (vide = variable d'environnement `N8N_WEBHOOK_<CLÉ>`).
-- **Utilisateurs** : invitation par email (Supabase Auth), changement de rôle, désactivation (connexion bloquée), lien compte chauffeur ↔ fiche chauffeur. Impossible de modifier son propre rôle ou de retirer le dernier administrateur.
+- **Utilisateurs** : invitation par email (Supabase Auth) en tant que **Patron** ou **Chauffeur** (la fiche conducteur est créée automatiquement si besoin), changement de rôle, désactivation (connexion bloquée), lien compte chauffeur ↔ fiche chauffeur. Impossible de modifier son propre rôle ou de retirer le dernier administrateur.
 
 Chaque utilisateur gère son nom et son téléphone dans `/compte` (menu utilisateur → Mon compte).
 
-## Vue mobile chauffeur
+## Trajets & carburant
+
+Demandes de Kevin (patron) : noter les missions de chaque personne au quotidien, scanner les tickets carburant en PDF propres, ne jamais mélanger les conducteurs et totaliser par trajet, par jour et par mois.
+
+**Qui voit quoi** : Kevin (rôle `admin`, « Patron ») voit tout ; Elodie et Andy (rôle `chauffeur`) ne voient que leurs trajets et leurs tickets. C'est appliqué à trois niveaux : filtres serveur, RLS (`trips_driver`, `fuel_tickets_driver`) et stockage (`fuel-tickets/<entreprise>/<conducteur>/…`).
+
+- **Journal** — `/trajets` (patron, bureau) et `/chauffeur` (conducteur, téléphone) : mois par mois, trajets groupés par jour, **total par trajet** (plusieurs tickets possibles), **total du jour**, et **total du mois tout en bas**. Côté patron, un onglet par conducteur avec son total ; la vue « Tous » sépare chaque conducteur dans sa propre section. Recherche par ville, immatriculation ou modèle.
+- **Trajet** : conducteur, date (ou plusieurs jours), départ, arrivée, **immatriculation** (normalisée AB-123-CD) et **modèle exact** (rempli automatiquement pour un véhicule déjà saisi), kilomètres, remarque.
+- **Scanner de ticket** (dans le navigateur, sans appli à installer) : photo → détection du ticket et cadrage par 4 coins → **redressement de perspective** → rendu *Document* (fond blanc, ombres retirées), *Noir & blanc* ou *Couleur* → saisie du montant TTC, litres, carburant, station. « Enregistrer et scanner un autre » pour enchaîner les tickets d'un même trajet.
+- **Le ticket suit le trajet** : la base force le conducteur du ticket à celui du trajet (trigger `fuel_ticket_from_trip`) ; si le trajet change de conducteur, ses tickets suivent (`trip_driver_changed`).
+- **PDF** :
+  - `/api/pdf/ticket/<id>` : le ticket sur une **feuille A4** (conducteur, trajet, véhicule, montant, scan) ;
+  - `/api/pdf/releve?conducteur=<id>&mois=AAAA-MM` : **relevé mensuel d'un conducteur** (un par personne) — trajets jour par jour, total par trajet et par jour, total du mois en bas, puis une page A4 par ticket en annexe. Un conducteur n'obtient que le sien.
+- **Lecture automatique** : chaque ticket déclenche le webhook `fuel_ticket_ocr` (URL signée 1 h du scan). n8n renvoie le montant lu ; s'il diffère du montant saisi, le ticket est signalé « à vérifier » chez le patron. Les champs vides (litres, station, carburant) sont complétés.
+- **Tableau de bord** du patron : carburant du mois (comparé à la même période du mois précédent), trajets, tickets, litres, un bloc par conducteur, trajets du jour, trajets sans ticket et montants à vérifier.
+
+## Vue mobile chauffeur (missions, masquée depuis le module 10)
 
 Espace `/chauffeur` (rôle chauffeur ; l'administrateur y voit les missions de tous les chauffeurs), pensé pour le téléphone :
 
@@ -198,6 +219,7 @@ est inscrit au journal `automation_logs`.
 | 9 | `vehicle_for_sale` | Annonce IA (Véhicules d'occasion) | Véhicule passé « En vente » | `N8N_WEBHOOK_VEHICLE_FOR_SALE` |
 | 10 | `weekly_report` | Rapport hebdomadaire (Pilotage) | Chaque lundi matin — tâche quotidienne | `N8N_WEBHOOK_WEEKLY_REPORT` |
 | 11 | `document_ocr` | Lecture IA des documents (Véhicules d'occasion) | Carte grise ou facture d'achat ajoutée à un véhicule | `N8N_WEBHOOK_DOCUMENT_OCR` |
+| 12 | `fuel_ticket_ocr` | Lecture des tickets carburant (Flotte & chauffeurs) | Ticket carburant scanné par un conducteur | `N8N_WEBHOOK_FUEL_TICKET_OCR` |
 
 #### `quote_created` — Envoi du devis
 
@@ -463,6 +485,37 @@ Retour attendu sur `/api/webhooks/n8n/document_ocr` :
     "make": "Renault",
     "model": "Clio",
     "fiscal_power": 4
+  }
+}
+```
+
+#### `fuel_ticket_ocr` — Lecture des tickets carburant
+
+Lit le ticket scanné (montant, litres, station, carburant) pour contrôler la saisie du conducteur.
+
+Champ `data` envoyé :
+
+```json
+{
+  "ticket_id": "uuid",
+  "trip_id": "uuid",
+  "driver": "Elodie",
+  "amount_ttc": 78.15,
+  "ticket_date": "2026-12-02",
+  "image_url": "URL signée valable 1 h"
+}
+```
+
+Retour attendu sur `/api/webhooks/n8n/fuel_ticket_ocr` :
+
+```json
+{
+  "ticket_id": "uuid",
+  "fields": {
+    "amount_ttc": 78.15,
+    "liters": 45.2,
+    "station": "Station du Rhône",
+    "fuel_type": "Gazole"
   }
 }
 ```

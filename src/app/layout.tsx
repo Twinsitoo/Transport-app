@@ -10,7 +10,7 @@ const geistSans = Geist({ variable: "--font-geist-sans", subsets: ["latin"] });
 const geistMono = Geist_Mono({ variable: "--font-geist-mono", subsets: ["latin"] });
 
 export const metadata: Metadata = {
-  title: { default: "AutoFlow — Transport & VO", template: "%s · AutoFlow" },
+  title: { default: "AutoFlow — Trajets & carburant", template: "%s · AutoFlow" },
   description: "Pilotage du convoyage de véhicules et de l'achat-revente VO.",
 };
 

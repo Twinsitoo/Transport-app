@@ -1,81 +1,99 @@
-import { CalendarClock, CheckCircle2, Route, TriangleAlert } from "lucide-react";
+import { FileDown, Plus, ScanLine, TriangleAlert } from "lucide-react";
+import Link from "next/link";
 import { connection } from "next/server";
 import { GlassCard } from "@/components/glass";
 import { DriverHeader } from "@/components/driver/driver-header";
-import { DriverMissionCard } from "@/components/driver/driver-mission-card";
-import { getDriverContext, listDriverMissions } from "@/lib/data/driver";
-import { formatWeekday } from "@/lib/format";
+import { MonthNav, TripLog } from "@/components/trips/trip-log";
+import { buttonVariants } from "@/components/ui/button";
+import { getLogContext, listTrips } from "@/lib/data/trips";
+import { dayLabel, isMonthKey, monthKey, todayKey } from "@/lib/trips/format";
+import { cn } from "@/lib/utils";
 
-export const metadata = { title: "Mes missions" };
+export const metadata = { title: "Mes trajets" };
 
-function Section({ title, icon: Icon, count, children }: { title: string; icon: typeof Route; count: number; children: React.ReactNode }) {
-  return (
-    <section className="mt-6">
-      <h2 className="mb-2.5 flex items-center gap-2 px-1 text-xs font-semibold tracking-wide text-muted-foreground uppercase">
-        <Icon className="size-4" /> {title}
-        <span className="ml-auto rounded-full bg-foreground/[0.06] px-2 py-0.5 text-[11px]">{count}</span>
-      </h2>
-      <div className="space-y-3">{children}</div>
-    </section>
-  );
-}
-
-/** Vue mobile chauffeur : missions du jour, à venir et livrées. */
-export default async function ChauffeurPage() {
+/** Vue mobile conducteur : ses trajets du mois, ses tickets et ses totaux. */
+export default async function DriverHome({ searchParams }: { searchParams: Promise<{ mois?: string }> }) {
   await connection();
   const now = new Date();
-  const ctx = await getDriverContext();
-  const { today, upcoming, done } = await listDriverMissions(now);
-  const firstName = (ctx.driverName ?? ctx.user.fullName).split(" ")[0];
+  const current = monthKey(now);
+  const today = todayKey(now);
+  const { mois } = await searchParams;
+  const month = isMonthKey(mois) && mois <= current ? mois : current;
+  const ctx = await getLogContext();
+  const me = ctx.drivers.find((d) => d.id === ctx.myDriverId) ?? null;
+  const trips = me ? await listTrips({ month, driverId: me.id }) : [];
+  const firstName = (me?.name ?? ctx.user.fullName).split(" ")[0];
+  const todayTrips =
+    month === current
+      ? trips.filter((t) => t.start_date === today || (t.end_date && t.start_date <= today && t.end_date >= today))
+      : [];
+  const noTicket = todayTrips.filter((t) => t.tickets.length === 0);
 
   return (
     <div className="mx-auto flex min-h-dvh max-w-md flex-col px-4 pt-3 pb-10">
-      <DriverHeader user={ctx.user} title="Mes missions" />
+      <DriverHeader user={ctx.user} title="Mes trajets" />
 
       <div className="mt-5 px-1">
-        <p className="text-sm text-muted-foreground capitalize">{formatWeekday(now)}</p>
+        <p className="text-sm text-muted-foreground">{dayLabel(today, true)}</p>
         <h1 className="text-2xl font-semibold tracking-tight">Bonjour {firstName}</h1>
         <p className="mt-1 text-sm text-muted-foreground">
-          {today.length === 0
-            ? "Aucune mission prévue aujourd'hui."
-            : `${today.length} mission${today.length > 1 ? "s" : ""} aujourd'hui.`}
+          {todayTrips.length === 0
+            ? "Aucun trajet noté aujourd'hui."
+            : `${todayTrips.length} trajet${todayTrips.length > 1 ? "s" : ""} noté${todayTrips.length > 1 ? "s" : ""} aujourd'hui.`}
         </p>
       </div>
 
-      {ctx.overview && (
-        <GlassCard className="mt-4 p-3 text-xs text-muted-foreground">
-          Aperçu administrateur : missions de tous les chauffeurs.
-        </GlassCard>
-      )}
-      {!ctx.overview && !ctx.driverId && (
+      {!me ? (
         <GlassCard className="mt-4 flex gap-3 p-4 text-sm">
           <TriangleAlert className="size-5 shrink-0 text-vo" />
-          <p>Votre compte n&apos;est pas encore relié à une fiche chauffeur. Contactez votre exploitant.</p>
+          <p>Votre compte n&apos;est pas encore relié à une fiche conducteur. Demandez à Kevin de vous ajouter.</p>
         </GlassCard>
-      )}
+      ) : (
+        <>
+          <div className="mt-4 grid grid-cols-2 gap-2">
+            <Link href="/chauffeur/trajets/nouveau" className={cn(buttonVariants(), "h-14 rounded-2xl px-2 text-sm")}>
+              <Plus className="size-5" /> Nouveau trajet
+            </Link>
+            <Link
+              href={
+                noTicket[0]
+                  ? `/chauffeur/trajets/${noTicket[0].id}/ticket`
+                  : todayTrips[0]
+                    ? `/chauffeur/trajets/${todayTrips[0].id}/ticket`
+                    : "/chauffeur/trajets/nouveau"
+              }
+              className={cn(buttonVariants({ variant: "outline" }), "h-14 rounded-2xl px-2 text-sm")}
+            >
+              <ScanLine className="size-5" /> Scanner un ticket
+            </Link>
+          </div>
 
-      <Section title="Aujourd'hui" icon={Route} count={today.length}>
-        {today.length === 0 ? (
-          <GlassCard className="py-8 text-center text-sm text-muted-foreground">Rien à faire pour le moment.</GlassCard>
-        ) : (
-          today.map((m) => <DriverMissionCard key={m.id} m={m} showDriver={ctx.overview} />)
-        )}
-      </Section>
+          {noTicket.length > 0 && (
+            <GlassCard className="mt-3 border-vo/40 p-3 text-sm">
+              <p className="flex items-center gap-2 font-medium text-vo">
+                <TriangleAlert className="size-4" /> Ticket manquant
+              </p>
+              <p className="mt-1 text-xs text-muted-foreground">
+                {noTicket.map((t) => `${t.departure} → ${t.destination}`).join(", ")} : pensez à scanner vos tickets carburant.
+              </p>
+            </GlassCard>
+          )}
 
-      {upcoming.length > 0 && (
-        <Section title="À venir (7 jours)" icon={CalendarClock} count={upcoming.length}>
-          {upcoming.map((m) => (
-            <DriverMissionCard key={m.id} m={m} showDay showDriver={ctx.overview} />
-          ))}
-        </Section>
-      )}
+          <div className="mt-6 mb-3 flex items-center justify-between gap-2">
+            <MonthNav month={month} current={current} href={(m) => (m === current ? "/chauffeur" : `/chauffeur?mois=${m}`)} />
+            <a
+              href={`/api/pdf/releve?mois=${month}`}
+              target="_blank"
+              rel="noreferrer"
+              className={cn(buttonVariants({ variant: "outline" }), "h-11 rounded-2xl")}
+              aria-label="Mon relevé PDF du mois"
+            >
+              <FileDown /> PDF
+            </a>
+          </div>
 
-      {done.length > 0 && (
-        <Section title="Livrées récemment" icon={CheckCircle2} count={done.length}>
-          {done.map((m) => (
-            <DriverMissionCard key={m.id} m={m} showDay showDriver={ctx.overview} />
-          ))}
-        </Section>
+          <TripLog trips={trips} month={month} base="/chauffeur/trajets" drivers={[me]} separateDrivers={false} />
+        </>
       )}
     </div>
   );

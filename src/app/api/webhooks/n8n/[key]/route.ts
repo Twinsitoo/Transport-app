@@ -31,6 +31,23 @@ function authorized(request: NextRequest) {
   return a.length === b.length && timingSafeEqual(a, b);
 }
 
+/**
+ * Lecture d'un ticket carburant : on complète les champs vides (litres, station,
+ * carburant) et on garde le montant lu à côté du montant saisi, pour contrôle.
+ */
+function ticketOcrPatch(ticket: Record<string, unknown>, fields: Record<string, unknown>) {
+  const patch: Record<string, unknown> = { ocr_status: "done" };
+  const num = (v: unknown) => (typeof v === "number" ? v : typeof v === "string" ? Number(v.replace(",", ".")) : NaN);
+  const amount = num(fields.amount_ttc);
+  if (Number.isFinite(amount) && amount > 0 && amount < 5000) patch.ocr_amount = Math.round(amount * 100) / 100;
+  const liters = num(fields.liters);
+  if ((ticket.liters === null || ticket.liters === undefined) && Number.isFinite(liters) && liters > 0 && liters < 1500)
+    patch.liters = Math.round(liters * 100) / 100;
+  if (!ticket.station && typeof fields.station === "string" && fields.station.trim()) patch.station = fields.station.trim().slice(0, 120);
+  if (!ticket.fuel_type && typeof fields.fuel_type === "string" && fields.fuel_type.trim()) patch.fuel_type = fields.fuel_type.trim().slice(0, 40);
+  return patch;
+}
+
 const isUuid = (v: unknown): v is string => typeof v === "string" && /^[0-9a-f-]{36}$/i.test(v);
 
 export async function POST(request: NextRequest, { params }: { params: Promise<{ key: string }> }) {
@@ -71,6 +88,14 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
             }
           }
           result = `champs complétés : ${filled.join(", ") || "aucun"}`;
+        }
+      }
+      if (key === "fuel_ticket_ocr" && isUuid(data.ticket_id) && data.fields && typeof data.fields === "object") {
+        const t = ds.fuelTickets.find((x) => x.id === data.ticket_id);
+        if (t) {
+          const patch = ticketOcrPatch(t as unknown as Record<string, unknown>, data.fields as Record<string, unknown>);
+          Object.assign(t, patch);
+          result = `ticket lu : ${Object.keys(patch).join(", ")}`;
         }
       }
       ds.automationLogs.unshift({
@@ -119,6 +144,14 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
       }
       if (Object.keys(patch).length) await db.from("vehicles_stock").update(patch).eq("id", data.vehicle_id);
       result = `champs complétés : ${Object.keys(patch).join(", ") || "aucun"}`;
+    }
+  } else if (key === "fuel_ticket_ocr" && isUuid(data.ticket_id) && data.fields && typeof data.fields === "object") {
+    const { data: t } = await db.from("fuel_tickets").select("*").eq("id", data.ticket_id).maybeSingle();
+    if (t) {
+      companyId = t.company_id;
+      const patch = ticketOcrPatch(t, data.fields as Record<string, unknown>);
+      await db.from("fuel_tickets").update(patch).eq("id", data.ticket_id);
+      result = `ticket lu : ${Object.keys(patch).join(", ")}`;
     }
   } else if (key === "mission_delivered" && isUuid(data.invoice_id)) {
     const { data: inv } = await db.from("invoices").select("company_id").eq("id", data.invoice_id).maybeSingle();

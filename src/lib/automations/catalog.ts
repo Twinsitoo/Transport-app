@@ -1,5 +1,5 @@
 /**
- * Catalogue des 11 automatisations : documentation des déclencheurs,
+ * Catalogue des 12 automatisations : documentation des déclencheurs,
  * des variables d'environnement et des formats de payload envoyés à n8n.
  * Sert à la page Automatisations et au README.
  */
@@ -158,6 +158,16 @@ export const AUTOMATION_CATALOG: CatalogEntry[] = [
     scheduled: false,
     example: { vehicle_id: "uuid", document_id: "uuid", doc_type: "carte_grise", file_url: "URL signée valable 1 h" },
     callback: { vehicle_id: "uuid", fields: { vin: "VF1…", plate: "AB-123-CD", first_registration: "2019-05-14", make: "Renault", model: "Clio", fiscal_power: 4 } },
+  },
+  {
+    key: "fuel_ticket_ocr",
+    name: "Lecture des tickets carburant",
+    description: "Lit le ticket scanné (montant, litres, station, carburant) pour contrôler la saisie du conducteur.",
+    trigger: "Ticket carburant scanné par un conducteur",
+    category: "flotte",
+    scheduled: false,
+    example: { ticket_id: "uuid", trip_id: "uuid", driver: "Elodie", amount_ttc: 78.15, ticket_date: "2026-12-02", image_url: "URL signée valable 1 h" },
+    callback: { ticket_id: "uuid", fields: { amount_ttc: 78.15, liters: 45.2, station: "Station du Rhône", fuel_type: "Gazole" } },
   },
 ];
 

@@ -10,6 +10,8 @@ import { AUTOMATION_CATALOG } from "../automations/catalog";
 import type { PricingRule } from "../pricing";
 import type {
   DeliveryReport,
+  FuelTicket,
+  Trip,
   ActivityItem,
   Client,
   Company,
@@ -56,6 +58,8 @@ export type DemoDataset = {
   missions: Mission[];
   missionVehicles: MissionVehicle[];
   deliveryReports: DeliveryReport[];
+  trips: Trip[];
+  fuelTickets: FuelTicket[];
   vehicles: VehicleStock[];
   vehicleCosts: VehicleCost[];
   invoices: Invoice[];
@@ -169,10 +173,9 @@ export function buildDemoDataset(today: Date): DemoDataset {
   };
 
   const profiles: Profile[] = [
-    { id: DEMO_ADMIN_ID, company_id: C, role: "admin", full_name: "Rony Martin", email: "admin@example.com", phone: null, is_active: true },
-    { id: uid(2, 2), company_id: C, role: "exploitant", full_name: "Julie Exploitation", email: "exploitant@example.com", phone: null, is_active: true },
-    { id: uid(2, 3), company_id: C, role: "commercial_vo", full_name: "Thomas Vente", email: "commercial@example.com", phone: null, is_active: true },
-    { id: uid(2, 4), company_id: C, role: "chauffeur", full_name: "Karim Benali", email: "chauffeur@example.com", phone: null, is_active: true },
+    { id: DEMO_ADMIN_ID, company_id: C, role: "admin", full_name: "Kevin", email: "kevin@example.com", phone: null, is_active: true },
+    { id: uid(2, 4), company_id: C, role: "chauffeur", full_name: "Elodie", email: "elodie@example.com", phone: null, is_active: true },
+    { id: uid(2, 5), company_id: C, role: "chauffeur", full_name: "Andy", email: "andy@example.com", phone: null, is_active: true },
   ];
 
   // --- Clients -------------------------------------------------------------
@@ -229,11 +232,11 @@ export function buildDemoDataset(today: Date): DemoDataset {
 
   // --- Chauffeurs & porteurs -----------------------------------------------
   const drivers: Driver[] = [
-    { id: uid(5, 1), company_id: C, profile_id: uid(2, 4), first_name: "Karim", last_name: "Benali", full_name: "Karim Benali", phone: "06 11 22 33 44", email: "chauffeur@example.com",
+    { id: uid(5, 1), company_id: C, profile_id: uid(2, 4), first_name: "Elodie", last_name: "", full_name: "Elodie", phone: "06 11 22 33 44", email: "elodie@example.com",
       license_expiry: isoDate(addDays(today, 900)), fimo_fco_expiry: isoDate(addDays(today, 21)), medical_expiry: isoDate(addDays(today, 240)), driver_card_expiry: isoDate(addDays(today, 400)), status: "actif", color: "#22d3ee" },
-    { id: uid(5, 2), company_id: C, profile_id: null, first_name: "Lucas", last_name: "Moreau", full_name: "Lucas Moreau", phone: "06 22 33 44 55", email: "lucas.moreau@example.com",
+    { id: uid(5, 2), company_id: C, profile_id: uid(2, 5), first_name: "Andy", last_name: "", full_name: "Andy", phone: "06 22 33 44 55", email: "andy@example.com",
       license_expiry: isoDate(addDays(today, 1300)), fimo_fco_expiry: isoDate(addDays(today, 600)), medical_expiry: isoDate(addDays(today, 6)), driver_card_expiry: isoDate(addDays(today, 700)), status: "actif", color: "#a78bfa" },
-    { id: uid(5, 3), company_id: C, profile_id: null, first_name: "Nadia", last_name: "Ferreira", full_name: "Nadia Ferreira", phone: "06 33 44 55 66", email: "nadia.ferreira@example.com",
+    { id: uid(5, 3), company_id: C, profile_id: DEMO_ADMIN_ID, first_name: "Kevin", last_name: "", full_name: "Kevin", phone: "06 33 44 55 66", email: "kevin@example.com",
       license_expiry: isoDate(addDays(today, 2000)), fimo_fco_expiry: isoDate(addDays(today, 900)), medical_expiry: isoDate(addDays(today, 500)), driver_card_expiry: isoDate(addDays(today, 820)), status: "actif", color: "#f59e0b" },
   ];
 
@@ -878,5 +881,89 @@ export function buildDemoDataset(today: Date): DemoDataset {
     }
   });
 
-  return { automations, automationLogs, company, pricingRules, requests, absences, vehiclePhotos: [], documents: [], deliveryReports: [], invoiceLines, payments, quotes, quoteLines, profiles, clients, suppliers, drivers, trucks, missions, missionVehicles, vehicles, vehicleCosts, invoices, activity };
+
+  // --- Journal des trajets et tickets carburant -------------------------------
+  // Deux mois de trajets pour Elodie, Andy et Kevin ; tickets rattachés à chaque trajet.
+  const trips: Trip[] = [];
+  const fuelTickets: FuelTicket[] = [];
+  const tripRand = rng(20261203);
+  const tPick = <T,>(arr: readonly T[]) => arr[Math.floor(tripRand() * arr.length)];
+  const tBetween = (min: number, max: number) => min + tripRand() * (max - min);
+  const TRIP_VEHICLES: [string, string, "GAZOLE" | "SP95-E10"][] = [
+    ["GH-482-TR", "Renault Master III L2H2 dCi 135 Grand Confort", "GAZOLE"],
+    ["FT-219-KL", "Peugeot Boxer L3H2 2.2 BlueHDi 140", "GAZOLE"],
+    ["EZ-731-AB", "Citroën Berlingo Van M 1.5 BlueHDi 100", "GAZOLE"],
+    ["HB-055-PX", "Ford Transit Custom 2.0 EcoBlue 130 L1H1", "GAZOLE"],
+    ["GK-608-MD", "Peugeot 308 SW 1.5 BlueHDi 130 Allure", "GAZOLE"],
+    ["FV-947-CN", "Volkswagen Golf 8 2.0 TDI 150 Life", "GAZOLE"],
+    ["HA-312-RS", "Renault Clio V TCe 90 Evolution", "SP95-E10"],
+    ["GD-774-JE", "Toyota Yaris Hybride 116h Design", "SP95-E10"],
+  ];
+  const STATIONS = ["Station du Rhône - Lyon 7", "Relais A7 - Vienne", "Alpes Service - Grenoble", "Station des Dombes - Villars", "Relais Saône - Mâcon", "Station Provence - Orange", "Relais du Lac - Annecy", "Station Forez - Saint-Étienne"];
+  const TRIP_PLACES: CityKey[] = ["lyon", "grenoble", "saintEtienne", "annecy", "dijon", "clermont", "marseille", "montpellier", "nice"];
+  const crew: { driver: Driver; vehicles: number[]; activity: number }[] = [
+    { driver: drivers[0], vehicles: [0, 2, 4, 6], activity: 0.85 },
+    { driver: drivers[1], vehicles: [1, 3, 5, 7], activity: 0.8 },
+    { driver: drivers[2], vehicles: [4, 5], activity: 0.25 },
+  ];
+  const monthStart = new Date(Date.UTC(today.getUTCFullYear(), today.getUTCMonth() - 1, 1));
+  let tripN = 0;
+  for (let d = monthStart; d.getTime() <= today.getTime(); d = addDays(d, 1)) {
+    const isToday = isoDate(d) === isoDate(today);
+    if (d.getUTCDay() === 0 && !isToday) continue; // dimanche
+    crew.forEach((c, ci) => {
+      const forced = isToday && ci < 2; // Elodie et Andy roulent aujourd'hui
+      if (!forced && tripRand() > c.activity) return;
+      const count = forced ? 1 : tripRand() < 0.3 ? 2 : 1;
+      for (let k = 0; k < count; k++) {
+        const from: CityKey = k === 0 ? "lyon" : tPick(TRIP_PLACES);
+        let to: CityKey = tPick(TRIP_PLACES);
+        if (to === from) to = from === "lyon" ? "grenoble" : "lyon";
+        const km = distanceKm(from, to);
+        const [plate, model, fuel] = TRIP_VEHICLES[tPick(c.vehicles)];
+        const id = uid(30, ++tripN);
+        const twoDays = km > 380 && !isToday;
+        const end = twoDays ? addDays(d, 1) : null;
+        trips.push({
+          id,
+          company_id: C,
+          driver_id: c.driver.id,
+          start_date: isoDate(d),
+          end_date: end && end.getTime() <= today.getTime() ? isoDate(end) : null,
+          departure: `${CITIES[from].street}, ${CITIES[from].cp} ${CITIES[from].name}`,
+          destination: `${CITIES[to].street}, ${CITIES[to].cp} ${CITIES[to].name}`,
+          vehicle_plate: plate,
+          vehicle_model: model,
+          km,
+          notes: null,
+          created_by: c.driver.profile_id,
+          created_at: at(d, 19, 10),
+        });
+        // Nombre de pleins selon la distance (aller simple + retour éventuel)
+        const n = isToday && ci === 1 ? 0 : km > 450 ? 3 : km > 250 ? 2 : km > 90 ? 1 : tripRand() < 0.4 ? 1 : 0;
+        for (let t = 0; t < n; t++) {
+          const liters = round2(tBetween(28, 68));
+          const price = tBetween(fuel === "GAZOLE" ? 1.66 : 1.74, fuel === "GAZOLE" ? 1.82 : 1.9);
+          const tid = uid(31, fuelTickets.length + 1);
+          fuelTickets.push({
+            id: tid,
+            company_id: C,
+            trip_id: id,
+            driver_id: c.driver.id,
+            ticket_date: t === n - 1 && end && end.getTime() <= today.getTime() ? isoDate(end) : isoDate(d),
+            amount_ttc: round2(liters * price),
+            liters,
+            station: tPick(STATIONS),
+            fuel_type: fuel === "GAZOLE" ? "Gazole" : "SP95-E10",
+            image_path: `demo:receipt:${fuelTickets.length + 1}`,
+            ocr_status: null,
+            ocr_amount: null,
+            created_at: at(d, 12 + t * 3, 20),
+          });
+        }
+      }
+    });
+  }
+
+  return { trips, fuelTickets, automations, automationLogs, company, pricingRules, requests, absences, vehiclePhotos: [], documents: [], deliveryReports: [], invoiceLines, payments, quotes, quoteLines, profiles, clients, suppliers, drivers, trucks, missions, missionVehicles, vehicles, vehicleCosts, invoices, activity };
 }

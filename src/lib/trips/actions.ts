@@ -1,0 +1,182 @@
+"use server";
+
+import { refresh } from "next/cache";
+import { triggerAutomation } from "@/lib/automations/trigger";
+import {
+  deleteTicketRecord,
+  deleteTripRecord,
+  getLogContext,
+  getTicket,
+  getTrip,
+  insertTicket,
+  insertTrip,
+  removeTicketFiles,
+  ticketSignedUrl,
+  updateTicket,
+  updateTrip,
+  type TripWrite,
+} from "@/lib/data/trips";
+import { isDemoMode } from "@/lib/demo/store";
+import { FUEL_TYPES, normalizePlate } from "./format";
+
+type Result<T = undefined> = { ok: true; data?: T } | { ok: false; error: string };
+
+const isDate = (v: string | null | undefined): v is string =>
+  !!v && /^\d{4}-\d{2}-\d{2}$/.test(v) && !Number.isNaN(Date.parse(v));
+const clean = (v: string | null | undefined, max = 200) => (v ?? "").trim().replace(/\s+/g, " ").slice(0, max);
+
+export type TripInput = {
+  driverId: string;
+  startDate: string;
+  endDate: string | null;
+  departure: string;
+  destination: string;
+  plate: string;
+  model: string;
+  km: number | null;
+  notes: string;
+};
+
+/** Crée ou modifie un trajet. Un conducteur ne peut saisir que pour lui-même. */
+export async function saveTrip(input: TripInput, id?: string): Promise<Result<{ id: string }>> {
+  const ctx = await getLogContext();
+  const driverId = ctx.isBoss ? input.driverId : ctx.myDriverId;
+  if (!driverId || !ctx.drivers.some((d) => d.id === driverId))
+    return {
+      ok: false,
+      error: ctx.isBoss ? "Choisissez le conducteur." : "Votre compte n'est relié à aucun conducteur.",
+    };
+  if (!isDate(input.startDate)) return { ok: false, error: "Date du trajet invalide." };
+  if (input.endDate && (!isDate(input.endDate) || input.endDate < input.startDate))
+    return {
+      ok: false,
+      error: "La date de fin doit être après la date de départ.",
+    };
+
+  const row: TripWrite = {
+    driver_id: driverId,
+    start_date: input.startDate,
+    end_date: input.endDate && input.endDate !== input.startDate ? input.endDate : null,
+    departure: clean(input.departure),
+    destination: clean(input.destination),
+    vehicle_plate: normalizePlate(clean(input.plate, 20)),
+    vehicle_model: clean(input.model, 120),
+    km: input.km === null || Number.isNaN(input.km) ? null : Math.round(input.km),
+    notes: clean(input.notes, 500) || null,
+  };
+  if (!row.departure || !row.destination) return { ok: false, error: "Indiquez le départ et l'arrivée." };
+  if (!row.vehicle_plate) return { ok: false, error: "Indiquez l'immatriculation du véhicule." };
+  if (row.vehicle_model.length < 3) return { ok: false, error: "Indiquez le modèle exact du véhicule." };
+  if (row.km !== null && (row.km < 0 || row.km > 5000)) return { ok: false, error: "Kilométrage invalide." };
+
+  if (id) {
+    const existing = await getTrip(id);
+    if (!existing) return { ok: false, error: "Trajet introuvable." };
+    await updateTrip(id, row);
+    refresh();
+    return { ok: true, data: { id } };
+  }
+  const newId = await insertTrip(row, ctx.user);
+  refresh();
+  return { ok: true, data: { id: newId } };
+}
+
+export async function deleteTrip(id: string): Promise<Result> {
+  const trip = await getTrip(id);
+  if (!trip) return { ok: false, error: "Trajet introuvable." };
+  const files = await deleteTripRecord(id);
+  await removeTicketFiles(files);
+  refresh();
+  return { ok: true };
+}
+
+export type TicketInput = {
+  tripId: string;
+  ticketDate: string;
+  amount: number;
+  liters: number | null;
+  station: string;
+  fuelType: string;
+  /** Scan envoyé (obligatoire à la création). */
+  imagePath?: string;
+};
+
+function validTicket(input: TicketInput): string | null {
+  if (!isDate(input.ticketDate)) return "Date du ticket invalide.";
+  if (!Number.isFinite(input.amount) || input.amount <= 0 || input.amount > 5000) return "Montant du ticket invalide.";
+  if (input.liters !== null && (!Number.isFinite(input.liters) || input.liters < 0 || input.liters > 1500))
+    return "Nombre de litres invalide.";
+  if (input.fuelType && !(FUEL_TYPES as readonly string[]).includes(input.fuelType)) return "Carburant inconnu.";
+  return null;
+}
+
+/** Ajoute un ticket scanné à un trajet (le conducteur du ticket est celui du trajet). */
+export async function addTicket(input: TicketInput): Promise<Result<{ id: string }>> {
+  const ctx = await getLogContext();
+  const trip = await getTrip(input.tripId);
+  if (!trip) return { ok: false, error: "Trajet introuvable." };
+  const err = validTicket(input);
+  if (err) return { ok: false, error: err };
+  const path = input.imagePath ?? "";
+  const okPath = isDemoMode
+    ? /^data:image\/(jpeg|png|webp);base64,/.test(path) && path.length < 3_000_000
+    : path.startsWith(`${ctx.user.companyId}/${trip.driver_id}/`) && !path.includes("..");
+  if (!okPath) return { ok: false, error: "Le scan du ticket est manquant." };
+
+  const id = await insertTicket(
+    {
+      trip_id: trip.id,
+      ticket_date: input.ticketDate,
+      amount_ttc: Math.round(input.amount * 100) / 100,
+      liters: input.liters === null ? null : Math.round(input.liters * 100) / 100,
+      station: clean(input.station, 120) || null,
+      fuel_type: input.fuelType || null,
+      image_path: path,
+    },
+    trip,
+    ctx.user,
+  );
+
+  // Lecture automatique (n8n) pour contrôler le montant saisi.
+  const res = await triggerAutomation(
+    "fuel_ticket_ocr",
+    {
+      ticket_id: id,
+      trip_id: trip.id,
+      driver: trip.driver_name,
+      amount_ttc: input.amount,
+      ticket_date: input.ticketDate,
+      image_url: await ticketSignedUrl(path),
+    },
+    { companyId: ctx.user.companyId, entity: { type: "fuel_ticket", id } },
+  );
+  if (res.status === "success" && !isDemoMode) await updateTicket(id, { ocr_status: "pending" });
+
+  refresh();
+  return { ok: true, data: { id } };
+}
+
+export async function editTicket(id: string, input: TicketInput): Promise<Result> {
+  const found = await getTicket(id);
+  if (!found) return { ok: false, error: "Ticket introuvable." };
+  const err = validTicket(input);
+  if (err) return { ok: false, error: err };
+  await updateTicket(id, {
+    ticket_date: input.ticketDate,
+    amount_ttc: Math.round(input.amount * 100) / 100,
+    liters: input.liters === null ? null : Math.round(input.liters * 100) / 100,
+    station: clean(input.station, 120) || null,
+    fuel_type: input.fuelType || null,
+  });
+  refresh();
+  return { ok: true };
+}
+
+export async function deleteTicket(id: string): Promise<Result> {
+  const found = await getTicket(id);
+  if (!found) return { ok: false, error: "Ticket introuvable." };
+  const path = await deleteTicketRecord(id);
+  if (path) await removeTicketFiles([path]);
+  refresh();
+  return { ok: true };
+}

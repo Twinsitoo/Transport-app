@@ -20,7 +20,7 @@ export function Brand({ hideTextWhenCollapsed = false }: { hideTextWhenCollapsed
       <BrandMark />
       <div className={cn("min-w-0 leading-tight", hideTextWhenCollapsed && "sidebar-collapsed:hidden")}>
         <p className="truncate text-sm font-bold tracking-tight">AutoFlow</p>
-        <p className="truncate text-[11px] text-muted-foreground">Transport &amp; VO</p>
+        <p className="truncate text-[11px] text-muted-foreground">Trajets &amp; carburant</p>
       </div>
     </div>
   );

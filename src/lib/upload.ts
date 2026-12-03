@@ -44,7 +44,7 @@ const safeName = (name: string) =>
 export async function uploadFile(opts: {
   file: Blob;
   fileName: string;
-  bucket: "vehicle-photos" | "documents" | "delivery-reports" | "company-assets";
+  bucket: "vehicle-photos" | "documents" | "delivery-reports" | "company-assets" | "fuel-tickets";
   companyId: string;
   folder: string;
   demo: boolean;

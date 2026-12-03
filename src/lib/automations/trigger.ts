@@ -14,7 +14,8 @@ export type AutomationKey =
   | "stock_dormant"
   | "vehicle_for_sale"
   | "weekly_report"
-  | "document_ocr";
+  | "document_ocr"
+  | "fuel_ticket_ocr";
 
 export type TriggerResult =
   | { status: "success"; httpStatus: number }

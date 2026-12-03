@@ -15,7 +15,7 @@ import { startTransition } from "react";
 import { signOut } from "@/lib/auth/actions";
 import { ROLE_LABELS, type Role } from "@/lib/auth/roles";
 
-export type CurrentUser = { fullName: string; email: string; role: Role; companyName?: string };
+export type CurrentUser = { id?: string; fullName: string; email: string; role: Role; companyName?: string };
 
 function initials(name: string) {
   return name

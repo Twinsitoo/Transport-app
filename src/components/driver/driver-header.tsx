@@ -24,9 +24,9 @@ export function DriverHeader({ user, title, back }: { user: SessionUser; title: 
       )}
       <p className="min-w-0 truncate text-sm font-semibold">{title}</p>
       <div className="ml-auto flex shrink-0 items-center gap-0.5">
-        {isDemoMode && <DemoBadge role={user.role} />}
+        {isDemoMode && <DemoBadge userId={user.id} />}
         <ThemeToggle />
-        <UserMenu user={{ fullName: user.fullName, email: user.email, role: user.role, companyName: user.companyName }} />
+        <UserMenu user={{ id: user.id, fullName: user.fullName, email: user.email, role: user.role, companyName: user.companyName }} />
       </div>
     </header>
   );

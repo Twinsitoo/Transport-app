@@ -457,3 +457,40 @@ export type DeliveryReport = {
   lng: number | null;
   created_at: string;
 };
+
+// ---------------------------------------------------------------------------
+// Journal des trajets et tickets carburant (tables trips, fuel_tickets)
+// ---------------------------------------------------------------------------
+
+export type Trip = {
+  id: string;
+  company_id: string;
+  driver_id: string;
+  start_date: string;
+  end_date: string | null;
+  departure: string;
+  destination: string;
+  vehicle_plate: string;
+  vehicle_model: string;
+  km: number | null;
+  notes: string | null;
+  created_by: string | null;
+  created_at: string;
+};
+
+export type FuelTicket = {
+  id: string;
+  company_id: string;
+  trip_id: string;
+  driver_id: string;
+  ticket_date: string;
+  amount_ttc: number;
+  liters: number | null;
+  station: string | null;
+  fuel_type: string | null;
+  /** Bucket privé « fuel-tickets » (URL de données en démo). */
+  image_path: string;
+  ocr_status: "pending" | "done" | "error" | null;
+  ocr_amount: number | null;
+  created_at: string;
+};

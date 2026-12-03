@@ -12,12 +12,13 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { ROLE_LABELS, ROLES, type Role } from "@/lib/auth/roles";
-import { setDemoRole } from "@/lib/demo/actions";
+import { ROLE_LABELS } from "@/lib/auth/roles";
+import { setDemoPerson } from "@/lib/demo/actions";
+import { DEMO_PEOPLE } from "@/lib/demo/constants";
 import { cn } from "@/lib/utils";
 
-/** Badge « Mode démo » : permet de visiter l'app avec chaque rôle. */
-export function DemoBadge({ role }: { role: Role }) {
+/** Badge « Mode démo » : visiter l'app en tant que Kevin, Elodie ou Andy. */
+export function DemoBadge({ userId }: { userId?: string }) {
   const [pending, startTransition] = useTransition();
   return (
     <DropdownMenu>
@@ -33,17 +34,15 @@ export function DemoBadge({ role }: { role: Role }) {
       <DropdownMenuContent align="end" className="w-60 backdrop-blur-xl">
         <DropdownMenuGroup>
           <DropdownMenuLabel>
-            Données d&apos;exemple, rien n&apos;est enregistré. Voir l&apos;app en tant que :
+            Données d&apos;exemple, rien n&apos;est conservé. Voir l&apos;app en tant que :
           </DropdownMenuLabel>
         </DropdownMenuGroup>
         <DropdownMenuSeparator />
-        <DropdownMenuRadioGroup
-          value={role}
-          onValueChange={(value) => startTransition(() => setDemoRole(value as Role))}
-        >
-          {ROLES.map((r) => (
-            <DropdownMenuRadioItem key={r} value={r}>
-              {ROLE_LABELS[r]}
+        <DropdownMenuRadioGroup value={userId ?? ""} onValueChange={(value) => startTransition(() => setDemoPerson(value))}>
+          {DEMO_PEOPLE.map((p) => (
+            <DropdownMenuRadioItem key={p.profileId} value={p.profileId}>
+              {p.name}
+              <span className="ml-auto text-xs text-muted-foreground">{ROLE_LABELS[p.role]}</span>
             </DropdownMenuRadioItem>
           ))}
         </DropdownMenuRadioGroup>
