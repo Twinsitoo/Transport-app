@@ -63,9 +63,18 @@ function TripLine({ t, base }: { t: TripRow; base: string }) {
         <p className="truncate text-sm font-medium">
           {placeShort(t.departure)} → {placeShort(t.destination)}
           {t.end_date && <span className="ml-2 text-xs font-normal text-muted-foreground">jusqu&apos;au {shortDate(t.end_date)}</span>}
+          {t.completed_at === null && (
+            <span className="ml-2 rounded-full bg-vo/15 px-2 py-0.5 text-[11px] font-medium text-vo">À compléter</span>
+          )}
         </p>
         <p className="mt-0.5 truncate text-xs text-muted-foreground">
-          <span className="font-mono">{t.vehicle_plate}</span> · {t.vehicle_model}
+          {t.vehicle_plate ? (
+            <>
+              <span className="font-mono">{t.vehicle_plate}</span> · {t.vehicle_model}
+            </>
+          ) : (
+            "Véhicule à renseigner"
+          )}
         </p>
       </div>
       <div className="shrink-0 text-right">

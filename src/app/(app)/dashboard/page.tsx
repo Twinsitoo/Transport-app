@@ -49,7 +49,8 @@ async function Dashboard() {
         {ctx.drivers.map((d) => {
           const list = trips.filter((t) => t.driver_id === d.id);
           const dayList = list.filter(isToday);
-          const missing = list.filter((t) => t.tickets.length === 0 && t.start_date <= today).length;
+          const missing = list.filter((t) => t.completed_at && t.tickets.length === 0 && t.start_date <= today).length;
+          const toComplete = list.filter((t) => t.completed_at === null).length;
           const toCheck = list.flatMap((t) => t.tickets).filter((x) => x.ocr_amount !== null && Math.abs(x.ocr_amount - x.amount_ttc) > 0.01).length;
           const dTotal = sum(list.map((t) => t.total));
           return (
@@ -89,13 +90,15 @@ async function Dashboard() {
                 )}
               </div>
 
-              {(missing > 0 || toCheck > 0) && (
+              {(missing > 0 || toCheck > 0 || toComplete > 0) && (
                 <Link
                   href={`/trajets?conducteur=${d.id}`}
                   className="mt-auto flex items-center gap-2 border-t px-4 py-2.5 text-xs text-vo hover:bg-accent/40"
                 >
                   <TriangleAlert className="size-3.5 shrink-0" />
-                  {[missing ? plural(missing, "trajet") + " sans ticket" : null, toCheck ? plural(toCheck, "montant") + " à vérifier" : null]
+                  {[
+                    toComplete ? plural(toComplete, "trajet") + " à compléter" : null,
+                    missing ? plural(missing, "trajet") + " sans ticket" : null, toCheck ? plural(toCheck, "montant") + " à vérifier" : null]
                     .filter(Boolean)
                     .join(" · ")}
                 </Link>

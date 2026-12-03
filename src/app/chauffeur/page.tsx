@@ -1,12 +1,12 @@
-import { FileDown, Plus, ScanLine, TriangleAlert } from "lucide-react";
+import { ChevronRight, ClipboardList, FileDown, Plus, ScanLine, TriangleAlert } from "lucide-react";
 import Link from "next/link";
 import { connection } from "next/server";
 import { GlassCard } from "@/components/glass";
 import { DriverHeader } from "@/components/driver/driver-header";
 import { MonthNav, TripLog } from "@/components/trips/trip-log";
 import { buttonVariants } from "@/components/ui/button";
-import { getLogContext, listTrips } from "@/lib/data/trips";
-import { dayLabel, isMonthKey, monthKey, todayKey } from "@/lib/trips/format";
+import { getLogContext, listPlannedTrips, listTrips } from "@/lib/data/trips";
+import { dayLabel, isMonthKey, monthKey, placeShort, todayKey } from "@/lib/trips/format";
 import { cn } from "@/lib/utils";
 
 export const metadata = { title: "Mes trajets" };
@@ -21,13 +21,13 @@ export default async function DriverHome({ searchParams }: { searchParams: Promi
   const month = isMonthKey(mois) && mois <= current ? mois : current;
   const ctx = await getLogContext();
   const me = ctx.drivers.find((d) => d.id === ctx.myDriverId) ?? null;
-  const trips = me ? await listTrips({ month, driverId: me.id }) : [];
+  const [trips, planned] = me ? await Promise.all([listTrips({ month, driverId: me.id }), listPlannedTrips(me.id)]) : [[], []];
   const firstName = (me?.name ?? ctx.user.fullName).split(" ")[0];
   const todayTrips =
     month === current
       ? trips.filter((t) => t.start_date === today || (t.end_date && t.start_date <= today && t.end_date >= today))
       : [];
-  const noTicket = todayTrips.filter((t) => t.tickets.length === 0);
+  const noTicket = todayTrips.filter((t) => t.completed_at && t.tickets.length === 0);
 
   return (
     <div className="mx-auto flex min-h-dvh max-w-md flex-col px-4 pt-3 pb-10">
@@ -68,13 +68,38 @@ export default async function DriverHome({ searchParams }: { searchParams: Promi
             </Link>
           </div>
 
+          {planned.length > 0 && (
+            <section className="mt-4 overflow-hidden rounded-xl border border-vo/40 bg-card">
+              <p className="flex items-center gap-2 border-b border-vo/30 bg-vo/[0.06] px-4 py-2.5 text-sm font-semibold">
+                <ClipboardList className="size-4 text-vo" /> À compléter ({planned.length})
+              </p>
+              <ul className="divide-y">
+                {planned.map((t) => (
+                  <li key={t.id}>
+                    <Link href={`/chauffeur/trajets/${t.id}`} className="flex items-center gap-3 px-4 py-3 hover:bg-accent/60">
+                      <span className="min-w-0 flex-1">
+                        <span className="block truncate text-sm font-medium">
+                          {placeShort(t.departure)} → {placeShort(t.destination)}
+                        </span>
+                        <span className="block text-xs text-muted-foreground">
+                          {t.start_date === today ? "Aujourd'hui" : dayLabel(t.start_date)} · prévu par le patron
+                        </span>
+                      </span>
+                      <ChevronRight className="size-4 shrink-0 text-muted-foreground" />
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
+
           {noTicket.length > 0 && (
             <GlassCard className="mt-3 border-vo/40 p-3 text-sm">
               <p className="flex items-center gap-2 font-medium text-vo">
                 <TriangleAlert className="size-4" /> Ticket manquant
               </p>
               <p className="mt-1 text-xs text-muted-foreground">
-                {noTicket.map((t) => `${t.departure} → ${t.destination}`).join(", ")} : pensez à scanner vos tickets carburant.
+                {noTicket.map((t) => `${placeShort(t.departure)} → ${placeShort(t.destination)}`).join(", ")} : pensez à scanner vos tickets carburant.
               </p>
             </GlassCard>
           )}

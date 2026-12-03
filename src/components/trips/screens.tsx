@@ -101,7 +101,12 @@ export async function EditTripScreen({ variant, id }: { variant: Variant; id: st
   if (!trip) notFound();
   const back = `${tripBase(variant)}/${id}`;
   return (
-    <Frame variant={variant} title="Modifier le trajet" back={back} backLabel="Retour au trajet">
+    <Frame
+      variant={variant}
+      title={trip.completed_at === null ? "Compléter le trajet" : "Modifier le trajet"}
+      back={back}
+      backLabel="Retour au trajet"
+    >
       <TripForm
         drivers={ctx.drivers}
         isBoss={ctx.isBoss}

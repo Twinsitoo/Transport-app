@@ -178,6 +178,21 @@ await as(admin.id, async () => {
   check("changement de conducteur : les tickets suivent", tk.driver_id === trip.dK);
 });
 
+// Trajet pré-ajouté par le patron, complété par le conducteur
+const planned = await as(admin.id, async () => {
+  const [p] = await q(`insert into public.trips (company_id, driver_id, start_date, departure, destination)
+    values ($1,$2,current_date,'Lyon','Valence') returning id, completed_at`, [co.company_id, trip.dA]);
+  check("patron : pré-ajoute un trajet sans véhicule", p.completed_at === null);
+  return p.id;
+});
+await as(andy, async () => {
+  check("conducteur : voit le trajet pré-ajouté", (await q(`select id from public.trips where id = $1`, [planned])).length === 1);
+  await expectFail("validation impossible sans véhicule", () => q(`update public.trips set completed_at = now() where id = $1`, [planned]));
+  await q(`update public.trips set vehicle_plate = 'AB-123-CD', vehicle_model = 'Renault Master III', km = 104, completed_at = now() where id = $1`, [planned]);
+  const [r] = await q(`select completed_at from public.trips where id = $1`, [planned]);
+  check("conducteur : complète et valide le trajet", r.completed_at !== null);
+});
+
 // Isolation entre entreprises
 const [other] = await q(`insert into public.companies (name) values ('Concurrent') returning id`);
 const stranger = (await q(`insert into auth.users (email, raw_app_meta_data) values ('x@autre.fr', jsonb_build_object('company_id', $1::text)) returning id`, [other.id]))[0].id;

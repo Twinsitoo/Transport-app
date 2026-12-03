@@ -1,5 +1,6 @@
 import {
   ArrowRight,
+  ClipboardList,
   CalendarDays,
   CarFront,
   FileText,
@@ -16,13 +17,34 @@ import { buttonVariants } from "@/components/ui/button";
 import type { TripRow } from "@/lib/data/trips";
 import { dayLabel, euro, liters, shortDate } from "@/lib/trips/format";
 import { cn } from "@/lib/utils";
-import { DeleteTripButton } from "./trip-actions";
+import { CompleteTripButton, DeleteTripButton } from "./trip-actions";
 import { DriverChip } from "./trip-log";
 
 /** Fiche d'un trajet : informations, tickets scannés et total du trajet. */
 export function TripDetail({ trip: t, base, back }: { trip: TripRow; base: string; back: string }) {
   return (
     <div className="space-y-4">
+      {t.completed_at === null && (
+        <div className="rounded-xl border border-vo/40 bg-vo/[0.06] p-4">
+          <p className="flex items-center gap-2 text-sm font-semibold">
+            <ClipboardList className="size-4 text-vo" /> Trajet prévu, à compléter
+          </p>
+          <ol className="mt-2 space-y-1 text-sm text-muted-foreground">
+            <li className={cn(t.vehicle_plate && t.vehicle_model && "line-through opacity-60")}>1. Ajouter le véhicule (immatriculation et modèle) et les km</li>
+            <li className={cn(t.tickets.length > 0 && "line-through opacity-60")}>2. Scanner les tickets carburant</li>
+            <li>3. Valider le trajet</li>
+          </ol>
+          <div className="mt-3 flex flex-wrap gap-2">
+            <Link href={`${base}/${t.id}/modifier`} className={cn(buttonVariants({ variant: "outline" }), "h-10 rounded-xl")}>
+              <Pencil /> Compléter
+            </Link>
+            <Link href={`${base}/${t.id}/ticket`} className={cn(buttonVariants({ variant: "outline" }), "h-10 rounded-xl")}>
+              <ScanLine /> Ticket
+            </Link>
+            <CompleteTripButton id={t.id} />
+          </div>
+        </div>
+      )}
       <GlassCard className="p-4 sm:p-5">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <DriverChip name={t.driver_name} color={t.driver_color} className="text-sm" />
@@ -38,8 +60,14 @@ export function TripDetail({ trip: t, base, back }: { trip: TripRow; base: strin
           <div className="flex items-center gap-2.5 rounded-xl bg-foreground/[0.04] px-3 py-2">
             <CarFront className="size-4 shrink-0 text-transport" />
             <div className="min-w-0">
-              <p className="font-mono text-sm font-semibold">{t.vehicle_plate}</p>
-              <p className="truncate text-xs text-muted-foreground">{t.vehicle_model}</p>
+              {t.vehicle_plate ? (
+                <>
+                  <p className="font-mono text-sm font-semibold">{t.vehicle_plate}</p>
+                  <p className="truncate text-xs text-muted-foreground">{t.vehicle_model}</p>
+                </>
+              ) : (
+                <p className="text-sm text-vo">Véhicule à renseigner</p>
+              )}
             </div>
           </div>
           {t.km !== null && (

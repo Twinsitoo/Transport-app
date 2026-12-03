@@ -938,6 +938,7 @@ export function buildDemoDataset(today: Date): DemoDataset {
           notes: null,
           created_by: c.driver.profile_id,
           created_at: at(d, 19, 10),
+          completed_at: at(d, 19, 10),
         });
         // Nombre de pleins selon la distance (aller simple + retour éventuel)
         const n = isToday && ci === 1 ? 0 : km > 450 ? 3 : km > 250 ? 2 : km > 90 ? 1 : tripRand() < 0.4 ? 1 : 0;
@@ -962,6 +963,30 @@ export function buildDemoDataset(today: Date): DemoDataset {
           });
         }
       }
+    });
+  }
+
+  // Trajets pré-ajoutés par Kevin, à compléter par le conducteur (véhicule, km, tickets).
+  const planned: [number, number, CityKey, CityKey][] = [
+    [0, 0, "lyon", "dijon"],
+    [1, 1, "lyon", "annecy"],
+  ];
+  for (const [di, offset, from, to] of planned) {
+    trips.push({
+      id: uid(30, ++tripN),
+      company_id: C,
+      driver_id: drivers[di].id,
+      start_date: isoDate(addDays(today, offset)),
+      end_date: null,
+      departure: `${CITIES[from].street}, ${CITIES[from].cp} ${CITIES[from].name}`,
+      destination: `${CITIES[to].street}, ${CITIES[to].cp} ${CITIES[to].name}`,
+      vehicle_plate: "",
+      vehicle_model: "",
+      km: null,
+      notes: "Prévu par Kevin",
+      created_by: DEMO_ADMIN_ID,
+      created_at: at(today, 7, 30),
+      completed_at: null,
     });
   }
 

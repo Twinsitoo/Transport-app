@@ -4,7 +4,7 @@ import { Loader2, Save } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { toast } from "sonner";
-import { Field, FormMessage, inputClass, textareaClass } from "@/components/forms/field";
+import { Field, FormMessage, Toggle, inputClass, textareaClass } from "@/components/forms/field";
 import { GlassCard } from "@/components/glass";
 import { Button } from "@/components/ui/button";
 import type { LogDriver } from "@/lib/data/trips";
@@ -40,6 +40,9 @@ export function TripForm({ drivers, isBoss, defaultDriverId, vehicles, today, tr
   const [model, setModel] = useState(trip?.vehicle_model ?? "");
   const [km, setKm] = useState(trip?.km != null ? String(trip.km) : "");
   const [notes, setNotes] = useState(trip?.notes ?? "");
+  // Patron : trajet prévu, complété ensuite par le conducteur (véhicule, km, tickets).
+  const [planned, setPlanned] = useState(trip ? trip.completed_at === null : isBoss);
+  const vehicleOptional = planned && isBoss;
 
   const onPlate = (v: string) => {
     setPlate(v);
@@ -62,6 +65,7 @@ export function TripForm({ drivers, isBoss, defaultDriverId, vehicles, today, tr
           model,
           km: km.trim() ? Number(km.replace(",", ".")) : null,
           notes,
+          planned,
         },
         trip?.id,
       );
@@ -69,7 +73,13 @@ export function TripForm({ drivers, isBoss, defaultDriverId, vehicles, today, tr
         setError(res.error);
         return;
       }
-      toast.success(trip ? "Trajet modifié." : "Trajet enregistré. Ajoutez maintenant les tickets carburant.");
+      toast.success(
+        trip
+          ? "Trajet modifié."
+          : planned
+            ? `Trajet prévu pour ${drivers.find((d) => d.id === driverId)?.name ?? "le conducteur"}, à compléter de son côté.`
+            : "Trajet enregistré. Ajoutez maintenant les tickets carburant.",
+      );
       router.push(`${base}/${res.data!.id}`);
     });
   };
@@ -97,6 +107,14 @@ export function TripForm({ drivers, isBoss, defaultDriverId, vehicles, today, tr
             </div>
           </Field>
         ) : null}
+        {isBoss && !trip && (
+          <Toggle
+            checked={planned}
+            onChange={setPlanned}
+            label="À compléter par le conducteur"
+            description="Vous notez qui, où et quand ; le conducteur ajoute le véhicule, les km et ses tickets, puis valide."
+          />
+        )}
 
         <div className="grid gap-4 sm:grid-cols-2">
           <Field label={multi ? "Date de départ" : "Date du trajet"} required>
@@ -154,7 +172,7 @@ export function TripForm({ drivers, isBoss, defaultDriverId, vehicles, today, tr
 
       <GlassCard className="space-y-4">
         <div className="grid gap-4 sm:grid-cols-[minmax(0,1fr)_minmax(0,1.6fr)]">
-          <Field label="Immatriculation" required>
+          <Field label="Immatriculation" required={!vehicleOptional} hint={vehicleOptional ? "facultatif" : undefined}>
             <input
               className={cn(inputClass, "font-mono uppercase")}
               value={plate}
@@ -163,7 +181,7 @@ export function TripForm({ drivers, isBoss, defaultDriverId, vehicles, today, tr
               onChange={(e) => onPlate(e.target.value)}
               onBlur={() => plate && setPlate(normalizePlate(plate))}
               placeholder="AB-123-CD"
-              required
+              required={!vehicleOptional}
             />
             <datalist id="trip-plates">
               {vehicles.map((v) => (
@@ -173,13 +191,13 @@ export function TripForm({ drivers, isBoss, defaultDriverId, vehicles, today, tr
               ))}
             </datalist>
           </Field>
-          <Field label="Modèle exact du véhicule" required>
+          <Field label="Modèle exact du véhicule" required={!vehicleOptional} hint={vehicleOptional ? "facultatif" : undefined}>
             <input
               className={inputClass}
               value={model}
               onChange={(e) => setModel(e.target.value)}
               placeholder="Renault Master III 2.3 dCi 135"
-              required
+              required={!vehicleOptional}
               minLength={3}
             />
           </Field>
@@ -211,7 +229,7 @@ export function TripForm({ drivers, isBoss, defaultDriverId, vehicles, today, tr
           Annuler
         </Button>
         <Button type="submit" className="h-10 rounded-xl px-5" disabled={pending}>
-          {pending ? <Loader2 className="animate-spin" /> : <Save />} {trip ? "Enregistrer" : "Enregistrer le trajet"}
+          {pending ? <Loader2 className="animate-spin" /> : <Save />} {trip ? "Enregistrer" : planned ? "Prévoir le trajet" : "Enregistrer le trajet"}
         </Button>
       </div>
     </form>

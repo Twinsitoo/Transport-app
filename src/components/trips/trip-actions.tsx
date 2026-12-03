@@ -1,6 +1,6 @@
 "use client";
 
-import { Loader2, Save, Trash2 } from "lucide-react";
+import { CheckCircle2, Loader2, Save, Trash2 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { toast } from "sonner";
@@ -8,7 +8,7 @@ import { FormMessage } from "@/components/forms/field";
 import { GlassCard } from "@/components/glass";
 import { Button } from "@/components/ui/button";
 import type { FuelTicket } from "@/lib/data/types";
-import { deleteTicket, deleteTrip, editTicket } from "@/lib/trips/actions";
+import { completeTrip, deleteTicket, deleteTrip, editTicket } from "@/lib/trips/actions";
 import { TicketFields, ticketError, ticketInput, type TicketValues } from "./ticket-fields";
 
 export function DeleteTripButton({ id, back, tickets }: { id: string; back: string; tickets: number }) {
@@ -95,5 +95,25 @@ export function TicketEditForm({ ticket, back }: { ticket: FuelTicket; back: str
         </Button>
       </div>
     </div>
+  );
+}
+
+/** Le conducteur valide un trajet prévu par le patron, une fois complété. */
+export function CompleteTripButton({ id }: { id: string }) {
+  const [pending, start] = useTransition();
+  return (
+    <Button
+      className="h-10 rounded-xl"
+      disabled={pending}
+      onClick={() =>
+        start(async () => {
+          const res = await completeTrip(id);
+          if (!res.ok) return void toast.error(res.error);
+          toast.success("Trajet validé.");
+        })
+      }
+    >
+      {pending ? <Loader2 className="animate-spin" /> : <CheckCircle2 />} Valider le trajet
+    </Button>
   );
 }

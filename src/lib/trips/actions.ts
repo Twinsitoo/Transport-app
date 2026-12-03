@@ -35,6 +35,8 @@ export type TripInput = {
   model: string;
   km: number | null;
   notes: string;
+  /** Patron : trajet prévu, à compléter par le conducteur (véhicule facultatif). */
+  planned?: boolean;
 };
 
 /** Crée ou modifie un trajet. Un conducteur ne peut saisir que pour lui-même. */
@@ -65,20 +67,53 @@ export async function saveTrip(input: TripInput, id?: string): Promise<Result<{ 
     notes: clean(input.notes, 500) || null,
   };
   if (!row.departure || !row.destination) return { ok: false, error: "Indiquez le départ et l'arrivée." };
-  if (!row.vehicle_plate) return { ok: false, error: "Indiquez l'immatriculation du véhicule." };
-  if (row.vehicle_model.length < 3) return { ok: false, error: "Indiquez le modèle exact du véhicule." };
   if (row.km !== null && (row.km < 0 || row.km > 5000)) return { ok: false, error: "Kilométrage invalide." };
 
+  const existing = id ? await getTrip(id) : null;
+  if (id && !existing) return { ok: false, error: "Trajet introuvable." };
+  // Un trajet prévu (pas encore validé) peut rester sans véhicule.
+  const planned = existing ? existing.completed_at === null : ctx.isBoss && !!input.planned;
+  const vehicleError = checkVehicle(row);
+  if (vehicleError && !planned) return { ok: false, error: vehicleError };
+  if (planned && row.vehicle_plate && !row.vehicle_model) return { ok: false, error: "Indiquez aussi le modèle exact du véhicule." };
+
   if (id) {
-    const existing = await getTrip(id);
-    if (!existing) return { ok: false, error: "Trajet introuvable." };
     await updateTrip(id, row);
     refresh();
     return { ok: true, data: { id } };
   }
-  const newId = await insertTrip(row, ctx.user);
+  const newId = await insertTrip({ ...row, completed_at: planned ? null : new Date().toISOString() }, ctx.user);
   refresh();
   return { ok: true, data: { id: newId } };
+}
+
+function checkVehicle(row: Pick<TripWrite, "vehicle_plate" | "vehicle_model">): string | null {
+  if (!row.vehicle_plate) return "Indiquez l'immatriculation du véhicule.";
+  if (row.vehicle_model.length < 3) return "Indiquez le modèle exact du véhicule.";
+  return null;
+}
+
+/** Le conducteur (ou le patron) valide un trajet prévu une fois complété. */
+export async function completeTrip(id: string): Promise<Result> {
+  const trip = await getTrip(id);
+  if (!trip) return { ok: false, error: "Trajet introuvable." };
+  if (trip.completed_at) return { ok: true };
+  const err = checkVehicle(trip);
+  if (err) return { ok: false, error: `${err} Touchez « Compléter » pour l'ajouter.` };
+  await updateTrip(id, {
+    driver_id: trip.driver_id,
+    start_date: trip.start_date,
+    end_date: trip.end_date,
+    departure: trip.departure,
+    destination: trip.destination,
+    vehicle_plate: trip.vehicle_plate,
+    vehicle_model: trip.vehicle_model,
+    km: trip.km,
+    notes: trip.notes,
+    completed_at: new Date().toISOString(),
+  });
+  refresh();
+  return { ok: true };
 }
 
 export async function deleteTrip(id: string): Promise<Result> {

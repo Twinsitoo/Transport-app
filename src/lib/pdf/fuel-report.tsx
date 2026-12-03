@@ -348,7 +348,7 @@ export function MonthlyFuelReport({
                   )}
                 </View>
                 <View style={{ width: C.vehicle, paddingRight: 6 }}>
-                  <Text style={s.bold}>{pdfText(t.vehicle_plate)}</Text>
+                  <Text style={s.bold}>{pdfText(t.vehicle_plate || "À compléter")}</Text>
                   <Text style={s.small}>{pdfText(t.vehicle_model)}</Text>
                 </View>
                 <Text style={{ width: C.tickets, textAlign: "center" }}>{t.tickets.length}</Text>

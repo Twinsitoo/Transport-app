@@ -150,6 +150,30 @@ export async function getTicket(id: string): Promise<{ ticket: FuelTicket; trip:
   return trip ? { ticket, trip } : null;
 }
 
+/** Trajets prévus par le patron et pas encore complétés (tous mois confondus). */
+export async function listPlannedTrips(driverId?: string | null): Promise<TripRow[]> {
+  const ctx = await getLogContext();
+  const only = ctx.isBoss ? (driverId ?? null) : ctx.myDriverId;
+  if (!ctx.isBoss && !only) return [];
+  let trips: Trip[];
+  let tickets: FuelTicket[];
+  if (isDemoMode) {
+    const ds = await getDemoDataset();
+    trips = ds.trips.filter((t) => t.completed_at === null && (!only || t.driver_id === only));
+    const ids = new Set(trips.map((t) => t.id));
+    tickets = ds.fuelTickets.filter((x) => ids.has(x.trip_id));
+  } else {
+    const sb = await createClient();
+    let query = sb.from("trips").select("*").is("completed_at", null);
+    if (only) query = query.eq("driver_id", only);
+    const { data } = await query.order("start_date").limit(200);
+    trips = (data ?? []).map((t) => ({ ...t, km: n(t.km) })) as Trip[];
+    const { data: tk } = trips.length ? await sb.from("fuel_tickets").select("*").in("trip_id", trips.map((t) => t.id)) : { data: [] };
+    tickets = (tk ?? []).map(toTicket);
+  }
+  return decorate(trips.sort((a, b) => a.start_date.localeCompare(b.start_date)), tickets, ctx.drivers);
+}
+
 /** Véhicules déjà saisis (immatriculation → modèle), pour l'autocomplétion. */
 export async function vehicleHistory(): Promise<{ plate: string; model: string }[]> {
   const ctx = await getLogContext();
@@ -168,6 +192,7 @@ export async function vehicleHistory(): Promise<{ plate: string; model: string }
   const seen = new Map<string, string>();
   for (const r of [...rows].sort((a, b) => b.created_at.localeCompare(a.created_at))) {
     if (!ctx.isBoss && r.driver_id !== ctx.myDriverId) continue;
+    if (!r.vehicle_plate) continue;
     if (!seen.has(r.vehicle_plate)) seen.set(r.vehicle_plate, r.vehicle_model);
   }
   return [...seen].map(([plate, model]) => ({ plate, model })).slice(0, 80);
@@ -180,13 +205,14 @@ export async function vehicleHistory(): Promise<{ plate: string; model: string }
 export type TripWrite = Pick<
   Trip,
   "driver_id" | "start_date" | "end_date" | "departure" | "destination" | "vehicle_plate" | "vehicle_model" | "km" | "notes"
->;
+> & { completed_at?: string | null };
 
 export async function insertTrip(row: TripWrite, user: SessionUser): Promise<string> {
   if (isDemoMode) {
     return mutateDemo((ds) => {
       const id = demoId();
-      ds.trips.push({ ...row, id, company_id: user.companyId, created_by: user.id, created_at: new Date().toISOString() });
+      const now = new Date().toISOString();
+      ds.trips.push({ completed_at: now, ...row, id, company_id: user.companyId, created_by: user.id, created_at: now });
       return id;
     });
   }

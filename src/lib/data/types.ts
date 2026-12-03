@@ -476,6 +476,8 @@ export type Trip = {
   notes: string | null;
   created_by: string | null;
   created_at: string;
+  /** null = trajet prévu par le patron, à compléter par le conducteur. */
+  completed_at: string | null;
 };
 
 export type FuelTicket = {
