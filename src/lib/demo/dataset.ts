@@ -234,11 +234,11 @@ export function buildDemoDataset(today: Date): DemoDataset {
   // --- Chauffeurs & porteurs -----------------------------------------------
   const drivers: Driver[] = [
     { id: uid(5, 1), company_id: C, profile_id: uid(2, 4), first_name: "Elodie", last_name: "", full_name: "Elodie", phone: "06 11 22 33 44", email: "elodie@example.com",
-      license_expiry: isoDate(addDays(today, 900)), fimo_fco_expiry: isoDate(addDays(today, 21)), medical_expiry: isoDate(addDays(today, 240)), driver_card_expiry: isoDate(addDays(today, 400)), status: "actif", color: "#1f2023" },
+      license_expiry: isoDate(addDays(today, 900)), fimo_fco_expiry: isoDate(addDays(today, 21)), medical_expiry: isoDate(addDays(today, 240)), driver_card_expiry: isoDate(addDays(today, 400)), status: "actif", color: "#f5a524" },
     { id: uid(5, 2), company_id: C, profile_id: uid(2, 5), first_name: "Andy", last_name: "", full_name: "Andy", phone: "06 22 33 44 55", email: "andy@example.com",
-      license_expiry: isoDate(addDays(today, 1300)), fimo_fco_expiry: isoDate(addDays(today, 600)), medical_expiry: isoDate(addDays(today, 6)), driver_card_expiry: isoDate(addDays(today, 700)), status: "actif", color: "#5f6b7a" },
+      license_expiry: isoDate(addDays(today, 1300)), fimo_fco_expiry: isoDate(addDays(today, 600)), medical_expiry: isoDate(addDays(today, 6)), driver_card_expiry: isoDate(addDays(today, 700)), status: "actif", color: "#7f8a99" },
     { id: uid(5, 3), company_id: C, profile_id: DEMO_ADMIN_ID, first_name: "Kevin", last_name: "", full_name: "Kevin", phone: "06 33 44 55 66", email: "kevin@example.com",
-      license_expiry: isoDate(addDays(today, 2000)), fimo_fco_expiry: isoDate(addDays(today, 900)), medical_expiry: isoDate(addDays(today, 500)), driver_card_expiry: isoDate(addDays(today, 820)), status: "actif", color: "#7a2a08" },
+      license_expiry: isoDate(addDays(today, 2000)), fimo_fco_expiry: isoDate(addDays(today, 900)), medical_expiry: isoDate(addDays(today, 500)), driver_card_expiry: isoDate(addDays(today, 820)), status: "actif", color: "#e04810" },
   ];
 
   const trucks: Truck[] = [

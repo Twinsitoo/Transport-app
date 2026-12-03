@@ -98,7 +98,7 @@ export function TripForm({ drivers, isBoss, defaultDriverId, vehicles, today, tr
                   aria-pressed={driverId === d.id}
                   className={cn(
                     "inline-flex h-10 items-center gap-2 rounded-xl border px-3.5 text-sm font-medium transition-colors",
-                    driverId === d.id ? "border-primary bg-primary text-primary-foreground" : "border-border hover:bg-foreground/[0.06]",
+                    driverId === d.id ? "border-transport/60 bg-transport/15" : "border-border hover:bg-foreground/[0.04]",
                   )}
                 >
                   <span className="size-2.5 rounded-full" style={{ background: d.color }} /> {d.name}
