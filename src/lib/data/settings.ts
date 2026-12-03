@@ -158,9 +158,20 @@ export async function inviteUserRecord(input: { email: string; fullName: string;
   // Le trigger handle_new_user a créé le profil : on fixe l'entreprise et le rôle
   await admin.auth.admin.updateUserById(id, { app_metadata: { role: input.role, company_id: me.companyId } });
   await admin.from("profiles").update({ role: input.role, company_id: me.companyId, full_name: input.fullName }).eq("id", id);
-  if (input.driverId) await admin.from("drivers").update({ profile_id: id }).eq("id", input.driverId).eq("company_id", me.companyId);
-  else if (input.role === "chauffeur") {
-    const [first, ...rest] = input.fullName.split(" ");
+  // La base crée une fiche conducteur pour tout nouveau compte « chauffeur » (migration 0014).
+  const { data: auto } = await admin.from("drivers").select("id").eq("profile_id", id).maybeSingle();
+  // Autre rôle, ou fiche existante choisie : la fiche créée automatiquement (vide) est retirée.
+  if (auto && (input.role !== "chauffeur" || input.driverId)) await admin.from("drivers").delete().eq("id", auto.id);
+  if (input.role !== "chauffeur") return;
+  const [first, ...rest] = input.fullName.split(" ");
+  if (input.driverId) {
+    await admin.from("drivers").update({ profile_id: id }).eq("id", input.driverId).eq("company_id", me.companyId);
+  } else if (auto) {
+    await admin
+      .from("drivers")
+      .update({ company_id: me.companyId, first_name: first, last_name: rest.join(" "), email: input.email })
+      .eq("id", auto.id);
+  } else {
     const { count } = await admin.from("drivers").select("id", { count: "exact", head: true }).eq("company_id", me.companyId);
     await admin.from("drivers").insert({
       company_id: me.companyId,
