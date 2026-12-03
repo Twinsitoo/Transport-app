@@ -22,6 +22,7 @@ export async function signIn(_prev: AuthFormState, formData: FormData): Promise<
   const supabase = await createClient();
   const { error } = await supabase.auth.signInWithPassword({ email, password });
   if (error) {
+    console.error("Connexion refusée", { code: error.code, status: error.status, message: error.message });
     return {
       error:
         error.code === "invalid_credentials"
