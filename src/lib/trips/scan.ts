@@ -11,7 +11,7 @@ const clamp = (v: number, a = 0, b = 255) => (v < a ? a : v > b ? b : v);
 
 /**
  * Coins probables du ticket (coordonnées 0..1) : seuil d'Otsu sur une image
- * réduite, puis lignes/colonnes majoritairement claires (le papier).
+ * réduite, puis plus grande zone claire d'un seul tenant (le papier).
  */
 export function detectQuad(img: ImageData): Pt[] {
   const { width: w, height: h, data } = img;
@@ -44,47 +44,57 @@ export function detectQuad(img: ImageData): Pt[] {
       thr = t;
     }
   }
-  const rows = new Array<number>(h).fill(0);
-  const cols = new Array<number>(w).fill(0);
-  for (let y = 0; y < h; y++)
-    for (let x = 0; x < w; x++)
-      if (gray[y * w + x] > thr) {
-        rows[y]++;
-        cols[x]++;
-      }
-  const span = (arr: number[], len: number, min: number) => {
-    let a = arr.findIndex((v) => v > min);
-    let b = arr.length - 1 - [...arr].reverse().findIndex((v) => v > min);
-    if (a < 0 || b <= a) return [0.06, 0.94];
-    a = Math.max(0, a - 2);
-    b = Math.min(arr.length - 1, b + 2);
-    return [a / len, b / len];
-  };
-  const [x0, x1] = span(cols, w, h * 0.08);
-  const [y0, y1] = span(rows, h, w * 0.08);
-  // Zone trop petite ou image entière : cadre par défaut légèrement en retrait.
-  if (x1 - x0 < 0.15 || y1 - y0 < 0.15) return defaultQuad();
+  // Plus grande zone claire d'un seul tenant = le papier (ignore les reflets et objets clairs autour).
+  const bright = (i: number) => gray[i] > thr;
+  const label = new Int32Array(w * h).fill(-1);
+  const queue = new Int32Array(w * h);
+  let bestLabel = -1,
+    bestSize = 0;
+  for (let start = 0, n = 0; start < w * h; start++) {
+    if (label[start] !== -1 || !bright(start)) continue;
+    let head = 0,
+      tail = 0,
+      size = 0;
+    queue[tail++] = start;
+    label[start] = n;
+    while (head < tail) {
+      const i = queue[head++];
+      size++;
+      const x = i % w,
+        y = (i / w) | 0;
+      const visit = (j: number) => {
+        if (label[j] !== -1 || !bright(j)) return;
+        label[j] = n;
+        queue[tail++] = j;
+      };
+      if (x > 0) visit(i - 1);
+      if (x < w - 1) visit(i + 1);
+      if (y > 0) visit(i - w);
+      if (y < h - 1) visit(i + w);
+    }
+    if (size > bestSize) {
+      bestSize = size;
+      bestLabel = n;
+    }
+    n++;
+  }
+  // Zone trop petite, ou quasi toute l'image (fond clair) : cadre par défaut.
+  if (bestLabel < 0 || bestSize < w * h * 0.04 || bestSize > w * h * 0.97) return defaultQuad();
 
-  // Coins réels (ticket penché) : points clairs extrêmes selon x+y et x−y,
-  // en ignorant les pixels isolés (au moins 6 voisins clairs sur 8).
-  const bright = (x: number, y: number) => x >= 0 && y >= 0 && x < w && y < h && gray[y * w + x] > thr;
+  // Coins réels (ticket penché) : points extrêmes de la zone selon x+y et x−y.
   let tl = { v: Infinity, x: 0, y: 0 },
     br = { v: -Infinity, x: 0, y: 0 },
     tr = { v: -Infinity, x: 0, y: 0 },
     bl = { v: Infinity, x: 0, y: 0 };
-  for (let y = Math.floor(y0 * h); y <= Math.ceil(y1 * h) && y < h; y++)
-    for (let x = Math.floor(x0 * w); x <= Math.ceil(x1 * w) && x < w; x++) {
-      if (!bright(x, y)) continue;
-      let n = 0;
-      for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) if ((dx || dy) && bright(x + dx, y + dy)) n++;
-      if (n < 6) continue;
+  for (let y = 0; y < h; y++)
+    for (let x = 0; x < w; x++) {
+      if (label[y * w + x] !== bestLabel) continue;
       if (x + y < tl.v) tl = { v: x + y, x, y };
       if (x + y > br.v) br = { v: x + y, x, y };
       if (x - y > tr.v) tr = { v: x - y, x, y };
       if (x - y < bl.v) bl = { v: x - y, x, y };
     }
-  if (!Number.isFinite(tl.v)) return defaultQuad();
-  const pt = (p: { x: number; y: number }) => ({ x: Math.min(1, (p.x + 0.5) / w), y: Math.min(1, (p.y + 0.5) / h) });
+  const pt = (q: { x: number; y: number }) => ({ x: Math.min(1, (q.x + 0.5) / w), y: Math.min(1, (q.y + 0.5) / h) });
   return [pt(tl), pt(tr), pt(br), pt(bl)];
 }
 

@@ -185,14 +185,35 @@ function Footer({ company }: { company: Company }) {
 const tripDates = (t: TripRow) =>
   t.end_date ? `${shortDate(t.start_date)} au ${shortDate(t.end_date)}` : shortDate(t.start_date);
 
-/** Une page A4 : un ticket et son scan. */
+/** Dimensions en pixels d'une image JPEG ou PNG (lecture de l'en-tête). */
+function imageSize(buf: Buffer): { w: number; h: number } | null {
+  if (buf.length > 24 && buf.readUInt32BE(0) === 0x89504e47) return { w: buf.readUInt32BE(16), h: buf.readUInt32BE(20) };
+  let i = 2;
+  while (i + 9 < buf.length) {
+    if (buf[i] !== 0xff) return null;
+    const marker = buf[i + 1];
+    const len = buf.readUInt16BE(i + 2);
+    if (marker >= 0xc0 && marker <= 0xcf && marker !== 0xc4 && marker !== 0xc8 && marker !== 0xcc)
+      return { h: buf.readUInt16BE(i + 5), w: buf.readUInt16BE(i + 7) };
+    i += 2 + len;
+  }
+  return null;
+}
+
+// Feuille A4 (595 × 842 pt) ; ticket de caisse imprimé à sa largeur réelle (80 mm).
+const A4 = { w: 595.28, h: 841.89 };
+const TICKET_W = 226.8;
+const MARGIN = 42;
+
+/**
+ * Une page A4 : le ticket seul, comme s'il avait été imprimé sur la feuille
+ * (largeur réelle, centré, fond blanc), avec une ligne de référence discrète en bas.
+ */
 function TicketPage({
   company,
   trip,
   ticket,
   image,
-  index,
-  count,
 }: {
   company: Company;
   trip: TripRow;
@@ -201,55 +222,28 @@ function TicketPage({
   index: number;
   count: number;
 }) {
+  const size = image ? imageSize(image.data) : null;
+  const maxH = A4.h - MARGIN * 2 - 24;
+  let w = TICKET_W;
+  let h = size ? (TICKET_W * size.h) / size.w : maxH;
+  if (h > maxH) {
+    w = (w * maxH) / h;
+    h = maxH;
+  }
+  const ref = [trip.driver_name, shortDate(ticket.ticket_date), ticket.station, euro(ticket.amount_ttc)].filter(Boolean).join("  -  ");
   return (
-    <Page size="A4" style={s.page}>
-      <Header
-        company={company}
-        title="TICKET CARBURANT"
-        meta={[`Ticket ${index} / ${count} du trajet`, `Du ${shortDate(ticket.ticket_date)}`]}
-      />
-      <View style={s.row}>
-        <View style={s.box}>
-          <Text style={s.label}>Conducteur</Text>
-          <Text style={s.big}>{pdfText(trip.driver_name)}</Text>
-        </View>
-        <View style={[s.box, { flex: 2 }]}>
-          <Text style={s.label}>Trajet - {pdfText(tripDates(trip))}</Text>
-          <Text style={s.bold}>{pdfText(`${trip.departure}  >  ${trip.destination}`)}</Text>
-          <Text style={s.small}>{pdfText(`${trip.vehicle_plate} - ${trip.vehicle_model}`)}</Text>
-        </View>
-      </View>
-      <View style={s.row}>
-        <View style={s.box}>
-          <Text style={s.label}>Date</Text>
-          <Text style={s.bold}>{shortDate(ticket.ticket_date)}</Text>
-        </View>
-        <View style={[s.box, { flex: 2 }]}>
-          <Text style={s.label}>Station</Text>
-          <Text style={s.bold}>{pdfText(ticket.station ?? "-")}</Text>
-        </View>
-        <View style={s.box}>
-          <Text style={s.label}>Carburant</Text>
-          <Text style={s.bold}>{pdfText(ticket.fuel_type ?? "-")}</Text>
-        </View>
-        <View style={s.box}>
-          <Text style={s.label}>Litres</Text>
-          <Text style={s.bold}>{ticket.liters !== null ? pdfText(liters(ticket.liters)) : "-"}</Text>
-        </View>
-        <View style={[s.box, { borderColor: ACCENT }]}>
-          <Text style={s.label}>Montant TTC</Text>
-          <Text style={[s.big, { color: ACCENT }]}>{pdfText(euro(ticket.amount_ttc))}</Text>
-        </View>
-      </View>
-      <View style={s.scanWrap}>
+    <Page size="A4" style={{ backgroundColor: "#ffffff", fontFamily: "Helvetica" }}>
+      <View style={{ position: "absolute", top: MARGIN, left: (A4.w - w) / 2, width: w, height: h }}>
         {image ? (
           // eslint-disable-next-line jsx-a11y/alt-text -- composant PDF
-          <Image src={{ data: image.data, format: image.format }} style={s.scan} />
+          <Image src={{ data: image.data, format: image.format }} style={{ width: w, height: h }} />
         ) : (
           <Text style={s.small}>Scan indisponible</Text>
         )}
       </View>
-      <Footer company={company} />
+      <Text style={{ position: "absolute", bottom: 22, left: MARGIN, right: MARGIN, textAlign: "center", fontSize: 7, color: "#94a3b8" }}>
+        {pdfText(`${ref}  -  ${company.name}`)}
+      </Text>
     </Page>
   );
 }
