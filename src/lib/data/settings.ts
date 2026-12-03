@@ -101,7 +101,7 @@ export const listUsers = cache(async (): Promise<{ users: UserRow[]; drivers: Dr
  * Invite un utilisateur : email d'invitation Supabase (lien → /auth/confirm → choix du mot de passe),
  * puis rôle, entreprise et fiche chauffeur éventuelle.
  */
-const DRIVER_COLORS = ["#22d3ee", "#f472b6", "#a78bfa", "#34d399", "#fbbf24", "#60a5fa"];
+const DRIVER_COLORS = ["#f5a524", "#7f8a99", "#e04810", "#c2410c", "#a8a29e", "#d97706"];
 
 export async function inviteUserRecord(input: { email: string; fullName: string; role: Role; driverId: string | null }) {
   const me = await requireRole([]);

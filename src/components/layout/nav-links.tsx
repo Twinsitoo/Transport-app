@@ -31,7 +31,7 @@ export function NavLinks({
         <div key={group.label}>
           <p
             className={cn(
-              "mb-1.5 px-3 text-[10px] font-semibold tracking-[0.12em] text-muted-foreground/80 uppercase",
+              "mb-1.5 px-3 font-brand text-[8.5px] tracking-[0.2em] text-muted-foreground/80 uppercase",
               collapsible && "sidebar-collapsed:invisible sidebar-collapsed:h-0 sidebar-collapsed:mb-0",
             )}
           >
@@ -62,8 +62,8 @@ export function NavLinks({
                       >
                         <span
                           className={cn(
-                            "absolute top-2 bottom-2 left-0 w-[3px] rounded-full",
-                            item.accent === "vo" ? "bg-vo" : "bg-transport",
+                            "absolute top-1.5 bottom-1.5 left-0 w-[3px]",
+                            item.accent === "vo" ? "bg-vo" : "bg-ares",
                           )}
                         />
                       </motion.span>

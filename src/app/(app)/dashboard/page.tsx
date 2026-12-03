@@ -15,7 +15,7 @@ const plural = (n: number, w: string) => `${n} ${w}${n > 1 ? "s" : ""}`;
 
 /** Tableau de bord du patron : un bloc par conducteur, rien de mélangé. */
 async function Dashboard() {
-  const user = await requireRoute("/dashboard");
+  await requireRoute("/dashboard");
   await connection();
   const now = new Date();
   const month = monthKey(now);
@@ -30,7 +30,7 @@ async function Dashboard() {
   return (
     <div className="mx-auto max-w-6xl">
       <div className="mb-8">
-        <p className="text-sm text-muted-foreground">Bonjour {user.fullName.split(" ")[0]} · {monthLabel(month)}</p>
+        <p className="font-brand text-[10px] tracking-[0.2em] text-muted-foreground uppercase">Carburant · {monthLabel(month)}</p>
         <div className="mt-1 flex flex-wrap items-baseline gap-x-3">
           <h1 className="text-4xl font-semibold tracking-tight tabular-nums">{euro(total)}</h1>
           <p className="text-sm text-muted-foreground">
