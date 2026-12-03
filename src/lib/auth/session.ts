@@ -31,13 +31,18 @@ export const getCurrentUser = cache(async (): Promise<SessionUser | null> => {
   const userId = claims?.claims?.sub;
   if (!userId) return null;
 
-  const { data: profile } = await supabase
+  const { data: profile, error } = await supabase
     .from("profiles")
     .select("id, email, full_name, role, company_id, is_active, companies(name)")
     .eq("id", userId)
     .maybeSingle();
 
   if (!profile || !profile.is_active) {
+    console.error("Accès refusé", {
+      user: userId,
+      profile: profile ? "inactif" : "introuvable",
+      error: error ? { code: error.code, message: error.message } : null,
+    });
     redirect("/auth/signout?reason=inactive");
   }
 
