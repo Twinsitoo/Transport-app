@@ -14,6 +14,14 @@ export async function GET(request: NextRequest) {
   const rawNext = searchParams.get("next") ?? "/";
   const next = rawNext.startsWith("/") && !rawNext.startsWith("//") ? rawNext : "/";
 
+  // Lien au format PKCE (?code=…).
+  const code = searchParams.get("code");
+  if (code) {
+    const supabase = await createClient();
+    const { error } = await supabase.auth.exchangeCodeForSession(code);
+    if (!error) return NextResponse.redirect(new URL(next, request.url));
+  }
+
   if (tokenHash && type) {
     const supabase = await createClient();
     const { error } = await supabase.auth.verifyOtp({ type, token_hash: tokenHash });
@@ -22,6 +30,11 @@ export async function GET(request: NextRequest) {
       const target = type === "invite" || type === "recovery" ? "/mot-de-passe" : next;
       return NextResponse.redirect(new URL(target, request.url));
     }
+  }
+  // Modèle d'email par défaut : la session est dans le fragment (#access_token=…),
+  // que le navigateur conserve à travers cette redirection.
+  if (!code && !tokenHash) {
+    return NextResponse.redirect(new URL(`/auth/callback?next=${encodeURIComponent(next)}`, request.url));
   }
   return NextResponse.redirect(new URL("/login?error=link", request.url));
 }
