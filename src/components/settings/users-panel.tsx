@@ -54,7 +54,7 @@ export function UsersPanel({ users, drivers, demo }: { users: UserRow[]; drivers
             return (
               <li key={u.id} className={cn("grid gap-3 py-3 lg:grid-cols-[1fr_190px_190px_auto] lg:items-center", !u.is_active && "opacity-60")}>
                 <div className="flex min-w-0 items-center gap-3">
-                  <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-gradient-to-br from-violet to-transport text-xs font-bold text-white">
+                  <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-primary text-xs font-bold text-primary-foreground">
                     {initials(u.full_name || u.email)}
                   </span>
                   <div className="min-w-0">

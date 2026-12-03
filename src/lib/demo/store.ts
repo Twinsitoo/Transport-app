@@ -12,7 +12,7 @@ export const isDemoMode = !isSupabaseConfigured;
  * et conservé lors des rechargements à chaud. Incrémenter DEMO_VERSION
  * pour forcer la régénération après une modification de dataset.ts.
  */
-const DEMO_VERSION = 8;
+const DEMO_VERSION = 9;
 type DemoCache = { day: string; version: number; data: DemoDataset };
 const store = globalThis as typeof globalThis & { __autoflowDemo?: DemoCache; __autoflowDemoSeq?: number };
 

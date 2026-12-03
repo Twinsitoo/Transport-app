@@ -15,7 +15,7 @@ import { pdfText } from "./billing-document";
 
 Font.registerHyphenationCallback((word) => [word]);
 
-const ACCENT = "#0e7490";
+const ACCENT = "#e0690c";
 const MUTED = "#64748b";
 const BORDER = "#e2e8f0";
 const SOFT = "#f1f5f9";

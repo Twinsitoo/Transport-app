@@ -20,7 +20,7 @@ export function DriverHeader({ user, title, back }: { user: SessionUser; title: 
           <ChevronLeft className="size-5" />
         </Link>
       ) : (
-        <BrandMark className="ml-0.5 size-8 shrink-0" />
+        <BrandMark className="ml-1 h-8 w-11" />
       )}
       <p className="min-w-0 truncate text-sm font-semibold">{title}</p>
       <div className="ml-auto flex shrink-0 items-center gap-0.5">

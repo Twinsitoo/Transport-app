@@ -6,6 +6,7 @@
  * Volumes : 1 entreprise, 8 clients, 5 fournisseurs, 3 chauffeurs, 3 porteurs,
  * 20 missions, 25 véhicules (15 en stock, 10 vendus), 12 mois de factures.
  */
+import { ARES_LOGO_DATA_URL } from "./ares-logo";
 import { AUTOMATION_CATALOG } from "../automations/catalog";
 import type { PricingRule } from "../pricing";
 import type {
@@ -146,14 +147,14 @@ export function buildDemoDataset(today: Date): DemoDataset {
 
   const company: Company = {
     id: C,
-    name: "Rhône Convoyage & Occasions",
+    name: "Ares Motors",
     siret: "912 345 678 00003",
     vat_number: "FR 27 912345678",
     address: "14 avenue des Frères Lumière",
     postal_code: "69008",
     city: "Lyon",
     phone: "04 78 00 12 34",
-    email: "contact@exemple-convoyage.fr",
+    email: "contact@exemple-aresmotors.fr",
     iban: "FR08 3000 4000 0500 0012 3456 789",
     dormant_stock_days: 60,
     legal_form: "SAS",
@@ -169,7 +170,7 @@ export function buildDemoDataset(today: Date): DemoDataset {
     default_vat_rate: 20,
     invoice_prefix: "F",
     quote_prefix: "D",
-    logo_path: null,
+    logo_path: ARES_LOGO_DATA_URL,
   };
 
   const profiles: Profile[] = [

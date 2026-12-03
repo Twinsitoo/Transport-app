@@ -12,6 +12,7 @@
   --font-sans: var(--font-geist-sans);
   --font-mono: var(--font-geist-mono);
   --font-heading: var(--font-geist-sans);
+  --font-brand: var(--font-michroma);
 
   --color-transport: var(--transport);
   --color-vo: var(--vo);
@@ -61,134 +62,127 @@
    Thème clair : verre givré
 ------------------------------------------------------------------- */
 :root {
-  --background: #f6f7f9;
-  --foreground: #0f172a;
+  --background: #f4f4f3;
+  --foreground: #1a1c21;
   --card: #ffffff;
-  --card-foreground: #0f172a;
+  --card-foreground: #1a1c21;
   --popover: #ffffff;
-  --popover-foreground: #0f172a;
-  --primary: #0891b2;
+  --popover-foreground: #1a1c21;
+  --primary: #e0690c;
   --primary-foreground: #ffffff;
-  --secondary: rgb(15 23 42 / 0.05);
-  --secondary-foreground: #0f172a;
-  --muted: rgb(15 23 42 / 0.05);
-  --muted-foreground: #64748b;
-  --accent: rgb(15 23 42 / 0.06);
-  --accent-foreground: #0f172a;
-  --destructive: #e11d48;
-  --border: rgb(15 23 42 / 0.09);
-  --input: rgb(15 23 42 / 0.12);
-  --ring: #0891b2;
+  --secondary: rgb(26 28 33 / 0.05);
+  --secondary-foreground: #1a1c21;
+  --muted: rgb(26 28 33 / 0.05);
+  --muted-foreground: #6b7080;
+  --accent: rgb(26 28 33 / 0.05);
+  --accent-foreground: #1a1c21;
+  --destructive: #dc2626;
+  --border: rgb(26 28 33 / 0.09);
+  --input: rgb(26 28 33 / 0.14);
+  --ring: #e0690c;
   --radius: 0.75rem;
 
-  /* Couleurs métier */
-  --transport: #0891b2;
-  --vo: #d97706;
-  --success: #059669;
-  --danger: #e11d48;
+  /* Couleurs métier : orange Ares Motors */
+  --transport: #e0690c;
+  --vo: #b7791f;
+  --success: #15803d;
+  --danger: #dc2626;
   --violet: #7c3aed;
-  --chart-1: #0891b2;
-  --chart-2: #d97706;
-  --chart-3: #059669;
+  --chart-1: #e0690c;
+  --chart-2: #b7791f;
+  --chart-3: #15803d;
   --chart-4: #7c3aed;
-  --chart-5: #e11d48;
+  --chart-5: #dc2626;
 
-  /* Graphiques : palette validée (contraste, daltonisme) dans les deux thèmes */
-  --viz-1: #0891b2; /* transport */
-  --viz-2: #d97706; /* VO */
+  --viz-1: #e0690c;
+  --viz-2: #b7791f;
   --viz-3: #8b5cf6;
-  --viz-4: #059669;
+  --viz-4: #15803d;
   --viz-5: #ec4899;
-  --viz-positive: #059669;
-  --viz-negative: #e11d48;
-  --viz-surface: #eef0fc;
-  --viz-grid: rgb(15 23 42 / 0.08);
-  --viz-axis: #64748b;
+  --viz-positive: #15803d;
+  --viz-negative: #dc2626;
+  --viz-surface: #f4f4f3;
+  --viz-grid: rgb(26 28 33 / 0.08);
+  --viz-axis: #6b7080;
 
-  /* Verre */
   --glass-bg: #ffffff;
   --glass-bg-strong: #ffffff;
-  --glass-border: rgb(15 23 42 / 0.08);
+  --glass-border: rgb(26 28 33 / 0.08);
   --glass-highlight: transparent;
-  --glass-shadow: 0 1px 2px rgb(15 23 42 / 0.04);
+  --glass-shadow: 0 1px 2px rgb(26 28 33 / 0.05);
 
-  /* Fond animé */
-  --bg-from: #f6f7f9;
-  --bg-to: #f6f7f9;
-  --blob-1: rgb(34 211 238 / 0.35);
-  --blob-2: rgb(167 139 250 / 0.35);
-  --blob-3: rgb(245 158 11 / 0.22);
+  --bg-from: #f4f4f3;
+  --bg-to: #f4f4f3;
 
   --sidebar: #ffffff;
-  --sidebar-foreground: #0f172a;
-  --sidebar-primary: #0891b2;
+  --sidebar-foreground: #1a1c21;
+  --sidebar-primary: #e0690c;
   --sidebar-primary-foreground: #ffffff;
-  --sidebar-accent: rgb(15 23 42 / 0.06);
-  --sidebar-accent-foreground: #0f172a;
-  --sidebar-border: rgb(15 23 42 / 0.08);
-  --sidebar-ring: #0891b2;
+  --sidebar-accent: rgb(224 105 12 / 0.08);
+  --sidebar-accent-foreground: #1a1c21;
+  --sidebar-border: rgb(26 28 33 / 0.08);
+  --sidebar-ring: #e0690c;
 }
 
 /* ------------------------------------------------------------------
    Thème sombre (par défaut)
 ------------------------------------------------------------------- */
 .dark {
-  --background: #0e1015;
-  --foreground: #e5e7eb;
-  --card: #16191f;
-  --card-foreground: #f1f5f9;
-  --popover: #1b1f26;
-  --popover-foreground: #f1f5f9;
-  --primary: #22d3ee;
-  --primary-foreground: #0b1120;
-  --secondary: rgb(255 255 255 / 0.06);
-  --secondary-foreground: #f1f5f9;
-  --muted: rgb(255 255 255 / 0.06);
-  --muted-foreground: #94a3b8;
-  --accent: rgb(255 255 255 / 0.08);
-  --accent-foreground: #f8fafc;
-  --destructive: #f43f5e;
-  --border: rgb(255 255 255 / 0.08);
-  --input: rgb(255 255 255 / 0.12);
-  --ring: #22d3ee;
+  --background: #15171c;
+  --foreground: #ececee;
+  --card: #1c1f26;
+  --card-foreground: #ececee;
+  --popover: #21252d;
+  --popover-foreground: #ececee;
+  --primary: #f0831a;
+  --primary-foreground: #15171c;
+  --secondary: rgb(255 255 255 / 0.05);
+  --secondary-foreground: #ececee;
+  --muted: rgb(255 255 255 / 0.05);
+  --muted-foreground: #9a9fab;
+  --accent: rgb(255 255 255 / 0.05);
+  --accent-foreground: #ffffff;
+  --destructive: #f2545b;
+  --border: rgb(255 255 255 / 0.07);
+  --input: rgb(255 255 255 / 0.11);
+  --ring: #f0831a;
 
-  --transport: #22d3ee;
-  --vo: #f59e0b;
-  --success: #10b981;
-  --danger: #f43f5e;
+  --transport: #f0831a;
+  --vo: #e8b339;
+  --success: #34c38f;
+  --danger: #f2545b;
   --violet: #a78bfa;
-  --chart-1: #22d3ee;
-  --chart-2: #f59e0b;
-  --chart-3: #10b981;
+  --chart-1: #f0831a;
+  --chart-2: #e8b339;
+  --chart-3: #34c38f;
   --chart-4: #a78bfa;
-  --chart-5: #f43f5e;
+  --chart-5: #f2545b;
 
-  --viz-positive: #10b981;
-  --viz-negative: #f43f5e;
-  --viz-surface: #161a35;
-  --viz-grid: rgb(255 255 255 / 0.07);
-  --viz-axis: #94a3b8;
+  --viz-1: #f0831a;
+  --viz-2: #e8b339;
+  --viz-positive: #34c38f;
+  --viz-negative: #f2545b;
+  --viz-surface: #1c1f26;
+  --viz-grid: rgb(255 255 255 / 0.06);
+  --viz-axis: #9a9fab;
 
-  --glass-bg: #16191f;
-  --glass-bg-strong: #1b1f26;
+  --glass-bg: #1c1f26;
+  --glass-bg-strong: #21252d;
   --glass-border: rgb(255 255 255 / 0.07);
   --glass-highlight: transparent;
   --glass-shadow: none;
 
-  --bg-from: #0e1015;
-  --bg-to: #0e1015;
-  --blob-1: rgb(34 211 238 / 0.2);
-  --blob-2: rgb(139 92 246 / 0.28);
-  --blob-3: rgb(245 158 11 / 0.1);
+  --bg-from: #15171c;
+  --bg-to: #15171c;
 
-  --sidebar: #16191f;
-  --sidebar-foreground: #e2e8f0;
-  --sidebar-primary: #22d3ee;
-  --sidebar-primary-foreground: #0b1120;
-  --sidebar-accent: rgb(255 255 255 / 0.07);
-  --sidebar-accent-foreground: #f8fafc;
-  --sidebar-border: rgb(255 255 255 / 0.08);
-  --sidebar-ring: #22d3ee;
+  --sidebar: #111318;
+  --sidebar-foreground: #ececee;
+  --sidebar-primary: #f0831a;
+  --sidebar-primary-foreground: #15171c;
+  --sidebar-accent: rgb(240 131 26 / 0.1);
+  --sidebar-accent-foreground: #ffffff;
+  --sidebar-border: rgb(255 255 255 / 0.06);
+  --sidebar-ring: #f0831a;
 }
 
 @layer base {

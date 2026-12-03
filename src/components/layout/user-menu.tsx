@@ -33,7 +33,7 @@ export function UserMenu({ user }: { user: CurrentUser }) {
         className="flex items-center gap-2.5 rounded-xl p-1 pr-2 transition-colors outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring"
         aria-label="Menu utilisateur"
       >
-        <span className="grid size-8 place-items-center rounded-lg bg-gradient-to-br from-violet to-transport text-xs font-bold text-white">
+        <span className="grid size-8 place-items-center rounded-lg bg-primary text-xs font-bold text-primary-foreground">
           {initials(user.fullName)}
         </span>
         <span className="hidden text-left leading-tight lg:block">

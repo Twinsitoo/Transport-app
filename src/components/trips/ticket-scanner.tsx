@@ -296,7 +296,7 @@ export function TicketScanner({
                   key={i}
                   type="button"
                   aria-label={`Coin ${i + 1}`}
-                  className="absolute size-9 -translate-x-1/2 -translate-y-1/2 cursor-grab rounded-full border-2 border-white bg-cyan-500/70 shadow-lg ring-2 ring-cyan-400/50 active:cursor-grabbing"
+                  className="absolute size-9 -translate-x-1/2 -translate-y-1/2 cursor-grab rounded-full border-2 border-white bg-primary/70 shadow-lg ring-2 ring-primary/50 active:cursor-grabbing"
                   style={{ left: `${p.x * 100}%`, top: `${p.y * 100}%` }}
                   onPointerDown={(e) => {
                     drag.current = i;

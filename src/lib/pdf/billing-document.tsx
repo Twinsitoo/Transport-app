@@ -47,7 +47,7 @@ const pct = (n: number) => `${n.toLocaleString("fr-FR")} %`;
 // Styles
 // ---------------------------------------------------------------------------
 
-const ACCENT = "#0e7490";
+const ACCENT = "#e0690c";
 const MUTED = "#64748b";
 const BORDER = "#e2e8f0";
 

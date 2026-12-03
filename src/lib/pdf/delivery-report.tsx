@@ -12,7 +12,7 @@ import { pdfText } from "./billing-document";
 // Pas de césure automatique des mots (adresses, noms de ville).
 Font.registerHyphenationCallback((word) => [word]);
 
-const ACCENT = "#0e7490";
+const ACCENT = "#e0690c";
 const MUTED = "#64748b";
 const BORDER = "#e2e8f0";
 const DANGER = "#be123c";

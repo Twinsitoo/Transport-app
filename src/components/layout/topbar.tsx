@@ -12,7 +12,7 @@ export function Topbar({ user, role, demo = false }: { user: CurrentUser; role: 
     <header className="sticky top-0 z-30 px-3 pt-3 md:pl-0">
       <div className="glass flex h-14 items-center gap-2 rounded-2xl px-2 sm:px-3">
         <MobileNav role={role} />
-        <BrandMark className="size-8 md:hidden" />
+        <BrandMark className="h-8 w-11 md:hidden" />
 
         <label className="relative ml-1 hidden max-w-md flex-1 sm:block">
           <span className="sr-only">Rechercher</span>
