@@ -63,7 +63,7 @@ export function NavLinks({
                         <span
                           className={cn(
                             "absolute top-1.5 bottom-1.5 left-0 w-[3px]",
-                            item.accent === "vo" ? "bg-vo" : "bg-ares",
+                            item.accent === "vo" ? "bg-vo" : "bg-primary",
                           )}
                         />
                       </motion.span>

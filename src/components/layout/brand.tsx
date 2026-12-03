@@ -1,11 +1,12 @@
 import Image from "next/image";
 import { cn } from "@/lib/utils";
 
-/** Logo Ares Motors (monogramme orange, fond transparent). */
+/** Logo Ares Motors : blanc sur le thème orange, orange sur le thème clair. */
 export function BrandMark({ className }: { className?: string }) {
   return (
     <span className={cn("grid h-9 w-12 shrink-0 place-items-center", className)}>
-      <Image src="/brand/ares-mark.png" alt="" width={600} height={277} className="h-auto w-full" priority />
+      <Image src="/brand/ares-mark.png" alt="" width={600} height={277} className="h-auto w-full dark:hidden" priority />
+      <Image src="/brand/ares-mark-white.png" alt="" width={600} height={277} className="hidden h-auto w-full dark:block" priority />
     </span>
   );
 }
