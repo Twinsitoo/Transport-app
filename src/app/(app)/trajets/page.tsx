@@ -2,8 +2,8 @@ import { FileDown, Plus, Search } from "lucide-react";
 import Link from "next/link";
 import { connection } from "next/server";
 import { Suspense } from "react";
-import { CardSkeleton, GlassCard, PageHeader } from "@/components/glass";
-import { MonthNav, TripLog } from "@/components/trips/trip-log";
+import { CardSkeleton, GlassCard } from "@/components/glass";
+import { DriverAvatar, MonthNav, TripLog } from "@/components/trips/trip-log";
 import { buttonVariants } from "@/components/ui/button";
 import { requireRoute } from "@/lib/auth/session";
 import { getLogContext, listTrips } from "@/lib/data/trips";
@@ -19,6 +19,10 @@ function href(p: SP) {
   return `/trajets${q ? `?${q}` : ""}`;
 }
 
+/**
+ * Un espace par conducteur : on choisit la personne, puis on ne voit que ses
+ * trajets, ses tickets et ses totaux. Jamais de liste mélangée.
+ */
 async function Journal({ searchParams }: { searchParams: Promise<SP> }) {
   await requireRoute("/trajets");
   await connection();
@@ -26,24 +30,80 @@ async function Journal({ searchParams }: { searchParams: Promise<SP> }) {
   const current = monthKey(new Date());
   const month = isMonthKey(sp.mois) && sp.mois <= current ? sp.mois : current;
   const ctx = await getLogContext();
-  const selected = ctx.drivers.find((d) => d.id === sp.conducteur) ?? null;
+  if (ctx.drivers.length === 0)
+    return (
+      <GlassCard className="py-12 text-center text-sm text-muted-foreground">
+        Aucun conducteur. Invitez Elodie et Andy dans Paramètres → Utilisateurs.
+      </GlassCard>
+    );
+
+  const driver = ctx.drivers.find((d) => d.id === sp.conducteur) ?? ctx.drivers[0];
   const q = sp.q?.trim().slice(0, 60) ?? "";
-  const all = await listTrips({ month, q });
-  const trips = selected ? all.filter((t) => t.driver_id === selected.id) : all;
-  const params = {
-    mois: month === current ? undefined : month,
-    conducteur: selected?.id,
-    q: q || undefined,
-  };
+  const monthParam = month === current ? undefined : month;
+  // Totaux du mois de chaque conducteur (onglets), puis le journal du conducteur choisi.
+  const all = await listTrips({ month });
+  const trips = q ? await listTrips({ month, driverId: driver.id, q }) : all.filter((t) => t.driver_id === driver.id);
 
   return (
     <>
+      <nav aria-label="Conducteurs" className="mb-6 flex gap-2 overflow-x-auto pb-1">
+        {ctx.drivers.map((d) => {
+          const active = d.id === driver.id;
+          const total = sum(all.filter((t) => t.driver_id === d.id).map((t) => t.total));
+          return (
+            <Link
+              key={d.id}
+              href={href({ mois: monthParam, conducteur: d.id })}
+              aria-current={active ? "page" : undefined}
+              className={cn(
+                "flex min-w-44 items-center gap-3 rounded-xl border px-3 py-2.5 transition-colors",
+                active ? "border-foreground/20 bg-card" : "border-transparent text-muted-foreground hover:bg-card hover:text-foreground",
+              )}
+              style={active ? { boxShadow: `inset 0 -2px 0 ${d.color}` } : undefined}
+            >
+              <DriverAvatar name={d.name} color={d.color} />
+              <span className="min-w-0">
+                <span className="block text-sm font-semibold text-foreground">{d.name}</span>
+                <span className="block text-xs tabular-nums">{euro(total)}</span>
+              </span>
+            </Link>
+          );
+        })}
+      </nav>
+
+      <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
+        <div className="flex items-center gap-3">
+          <DriverAvatar name={driver.name} color={driver.color} size="lg" />
+          <div>
+            <h1 className="text-2xl font-semibold tracking-tight">{driver.name}</h1>
+            <p className="text-sm text-muted-foreground">Trajets et tickets carburant</p>
+          </div>
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <a
+            href={`/api/pdf/releve?conducteur=${driver.id}&mois=${month}`}
+            target="_blank"
+            rel="noreferrer"
+            className={cn(buttonVariants({ variant: "outline" }), "h-9 rounded-xl")}
+          >
+            <FileDown /> Relevé PDF
+          </a>
+          <Link href={`/trajets/nouveau?conducteur=${driver.id}`} className={cn(buttonVariants(), "h-9 rounded-xl")}>
+            <Plus /> Nouveau trajet
+          </Link>
+        </div>
+      </div>
+
       <div className="mb-4 flex flex-wrap items-center gap-3">
-        <MonthNav month={month} current={current} href={(m) => href({ ...params, mois: m === current ? undefined : m })} />
-        <form action="/trajets" className="glass flex h-11 min-w-0 flex-1 items-center gap-2 rounded-2xl px-3 sm:max-w-xs">
+        <MonthNav
+          month={month}
+          current={current}
+          href={(m) => href({ mois: m === current ? undefined : m, conducteur: driver.id, q: q || undefined })}
+        />
+        <form action="/trajets" className="flex h-11 min-w-0 flex-1 items-center gap-2 rounded-xl border bg-card px-3 sm:max-w-xs">
           <Search className="size-4 shrink-0 text-muted-foreground" />
-          {params.mois && <input type="hidden" name="mois" value={params.mois} />}
-          {selected && <input type="hidden" name="conducteur" value={selected.id} />}
+          {monthParam && <input type="hidden" name="mois" value={monthParam} />}
+          <input type="hidden" name="conducteur" value={driver.id} />
           <input
             name="q"
             defaultValue={q}
@@ -51,57 +111,14 @@ async function Journal({ searchParams }: { searchParams: Promise<SP> }) {
             className="min-w-0 flex-1 bg-transparent text-sm outline-none placeholder:text-muted-foreground/70"
           />
         </form>
-        {selected && (
-          <a
-            href={`/api/pdf/releve?conducteur=${selected.id}&mois=${month}`}
-            target="_blank"
-            rel="noreferrer"
-            className={cn(buttonVariants({ variant: "outline" }), "h-11 rounded-2xl")}
-          >
-            <FileDown /> Relevé PDF de {selected.name}
-          </a>
-        )}
       </div>
-
-      {/* Un onglet par conducteur, avec son total du mois : rien ne se mélange. */}
-      <div className="mb-5 grid grid-cols-2 gap-2 sm:grid-cols-4">
-        {[{ id: undefined, name: "Tous", color: "" }, ...ctx.drivers].map((d) => {
-          const list = d.id ? all.filter((t) => t.driver_id === d.id) : all;
-          const active = (selected?.id ?? undefined) === d.id;
-          return (
-            <Link key={d.id ?? "all"} href={href({ ...params, conducteur: d.id })} aria-current={active ? "page" : undefined}>
-              <GlassCard
-                interactive
-                accent="transport"
-                className={cn("p-3.5", active && "border-transport/60 bg-transport/10 ring-1 ring-transport/40")}
-              >
-                <p className="flex items-center gap-2 text-sm font-semibold">
-                  {d.color && <span className="size-2.5 rounded-full" style={{ background: d.color }} />}
-                  {d.name}
-                </p>
-                <p className="mt-1 text-xl font-bold tabular-nums">{euro(sum(list.map((t) => t.total)))}</p>
-                <p className="text-xs text-muted-foreground">
-                  {list.length} trajet{list.length > 1 ? "s" : ""} · {list.reduce((n, t) => n + t.tickets.length, 0)} tickets
-                </p>
-              </GlassCard>
-            </Link>
-          );
-        })}
-      </div>
-
-      {!selected && ctx.drivers.length > 1 && (
-        <p className="mb-3 text-xs text-muted-foreground">
-          Choisissez un conducteur pour télécharger son relevé PDF du mois (un relevé par personne).
-        </p>
-      )}
 
       <TripLog
         trips={trips}
         month={month}
         base="/trajets"
-        drivers={selected ? [selected] : ctx.drivers}
-        separateDrivers={!selected}
-        empty={q ? `Aucun trajet ne correspond à « ${q} ».` : "Aucun trajet ce mois-ci."}
+        driver={driver}
+        empty={q ? `Aucun trajet de ${driver.name} ne correspond à « ${q} ».` : `Aucun trajet pour ${driver.name} ce mois-ci.`}
       />
     </>
   );
@@ -109,30 +126,19 @@ async function Journal({ searchParams }: { searchParams: Promise<SP> }) {
 
 export default function TripsPage({ searchParams }: { searchParams: Promise<SP> }) {
   return (
-    <>
-      <PageHeader
-        title="Trajets & carburant"
-        description="Missions de chaque conducteur au quotidien, tickets carburant scannés et totaux du mois."
-        actions={
-          <Link href="/trajets/nouveau" className={cn(buttonVariants(), "h-9 rounded-xl")}>
-            <Plus /> Nouveau trajet
-          </Link>
-        }
-      />
-      <Suspense
-        fallback={
-          <>
-            <div className="mb-5 grid grid-cols-2 gap-2 sm:grid-cols-4">
-              {Array.from({ length: 4 }).map((_, i) => (
-                <CardSkeleton key={i} className="h-24" />
-              ))}
-            </div>
-            <CardSkeleton className="min-h-[420px]" />
-          </>
-        }
-      >
-        <Journal searchParams={searchParams} />
-      </Suspense>
-    </>
+    <Suspense
+      fallback={
+        <>
+          <div className="mb-6 flex gap-2">
+            {Array.from({ length: 3 }).map((_, i) => (
+              <CardSkeleton key={i} className="h-14 w-44" />
+            ))}
+          </div>
+          <CardSkeleton className="min-h-[420px]" />
+        </>
+      }
+    >
+      <Journal searchParams={searchParams} />
+    </Suspense>
   );
 }

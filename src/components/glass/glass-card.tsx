@@ -3,11 +3,11 @@ import { cn } from "@/lib/utils";
 export type Accent = "transport" | "vo" | "success" | "danger" | "violet" | "none";
 
 const glowByAccent: Record<Accent, string> = {
-  transport: "hover:shadow-[0_12px_40px_-12px_var(--transport)] hover:border-transport/40",
-  vo: "hover:shadow-[0_12px_40px_-12px_var(--vo)] hover:border-vo/40",
-  success: "hover:shadow-[0_12px_40px_-12px_var(--success)] hover:border-success/40",
-  danger: "hover:shadow-[0_12px_40px_-12px_var(--danger)] hover:border-danger/40",
-  violet: "hover:shadow-[0_12px_40px_-12px_var(--violet)] hover:border-violet/40",
+  transport: "hover:border-foreground/20",
+  vo: "hover:border-foreground/20",
+  success: "hover:border-foreground/20",
+  danger: "hover:border-foreground/20",
+  violet: "hover:border-foreground/20",
   none: "hover:border-foreground/20",
 };
 
@@ -33,7 +33,7 @@ export function GlassCard({
       className={cn(
         "glass glass-highlight rounded-2xl",
         !flush && "p-5",
-        interactive && cn("transition-all duration-300 ease-out hover:-translate-y-1", glowByAccent[accent]),
+        interactive && cn("transition-colors", glowByAccent[accent]),
         className,
       )}
       {...props}

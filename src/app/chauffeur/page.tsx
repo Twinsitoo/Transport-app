@@ -92,7 +92,7 @@ export default async function DriverHome({ searchParams }: { searchParams: Promi
             </a>
           </div>
 
-          <TripLog trips={trips} month={month} base="/chauffeur/trajets" drivers={[me]} separateDrivers={false} />
+          <TripLog trips={trips} month={month} base="/chauffeur/trajets" driver={me} />
         </>
       )}
     </div>

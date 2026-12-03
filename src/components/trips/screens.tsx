@@ -55,15 +55,24 @@ async function Frame({
   );
 }
 
-export async function NewTripScreen({ variant }: { variant: Variant }) {
+export async function NewTripScreen({ variant, driverId }: { variant: Variant; driverId?: string }) {
   await connection();
   const [ctx, vehicles] = await Promise.all([getLogContext(), vehicleHistory()]);
   return (
-    <Frame variant={variant} title="Nouveau trajet" back={listHref(variant)} backLabel="Journal des trajets">
+    <Frame
+      variant={variant}
+      title="Nouveau trajet"
+      back={variant === "admin" && driverId ? `/trajets?conducteur=${driverId}` : listHref(variant)}
+      backLabel="Journal des trajets"
+    >
       <TripForm
         drivers={ctx.drivers}
         isBoss={ctx.isBoss}
-        defaultDriverId={ctx.isBoss ? (ctx.drivers.length === 1 ? ctx.drivers[0].id : null) : ctx.myDriverId}
+        defaultDriverId={
+          ctx.isBoss
+            ? (ctx.drivers.find((d) => d.id === driverId)?.id ?? (ctx.drivers.length === 1 ? ctx.drivers[0].id : null))
+            : ctx.myDriverId
+        }
         vehicles={vehicles}
         today={todayKey(new Date())}
         base={tripBase(variant)}
@@ -75,7 +84,10 @@ export async function NewTripScreen({ variant }: { variant: Variant }) {
 export async function TripScreen({ variant, id }: { variant: Variant; id: string }) {
   const trip = await getTrip(id);
   if (!trip) notFound();
-  const back = listHref(variant, trip.start_date.slice(0, 7));
+  const back =
+    variant === "admin"
+      ? `/trajets?conducteur=${trip.driver_id}&mois=${trip.start_date.slice(0, 7)}`
+      : listHref(variant, trip.start_date.slice(0, 7));
   return (
     <Frame variant={variant} title={`Trajet du ${shortDate(trip.start_date)}`} back={back} backLabel="Journal des trajets">
       <TripDetail trip={trip} base={tripBase(variant)} back={back} />

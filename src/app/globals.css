@@ -61,11 +61,11 @@
    Thème clair : verre givré
 ------------------------------------------------------------------- */
 :root {
-  --background: #eef2ff;
+  --background: #f6f7f9;
   --foreground: #0f172a;
-  --card: rgb(255 255 255 / 0.55);
+  --card: #ffffff;
   --card-foreground: #0f172a;
-  --popover: rgb(255 255 255 / 0.88);
+  --popover: #ffffff;
   --popover-foreground: #0f172a;
   --primary: #0891b2;
   --primary-foreground: #ffffff;
@@ -106,20 +106,20 @@
   --viz-axis: #64748b;
 
   /* Verre */
-  --glass-bg: rgb(255 255 255 / 0.55);
-  --glass-bg-strong: rgb(255 255 255 / 0.75);
-  --glass-border: rgb(255 255 255 / 0.75);
-  --glass-highlight: rgb(255 255 255 / 0.6);
-  --glass-shadow: 0 8px 32px -8px rgb(30 27 75 / 0.18);
+  --glass-bg: #ffffff;
+  --glass-bg-strong: #ffffff;
+  --glass-border: rgb(15 23 42 / 0.08);
+  --glass-highlight: transparent;
+  --glass-shadow: 0 1px 2px rgb(15 23 42 / 0.04);
 
   /* Fond animé */
-  --bg-from: #e0e7ff;
-  --bg-to: #f5f3ff;
+  --bg-from: #f6f7f9;
+  --bg-to: #f6f7f9;
   --blob-1: rgb(34 211 238 / 0.35);
   --blob-2: rgb(167 139 250 / 0.35);
   --blob-3: rgb(245 158 11 / 0.22);
 
-  --sidebar: rgb(255 255 255 / 0.5);
+  --sidebar: #ffffff;
   --sidebar-foreground: #0f172a;
   --sidebar-primary: #0891b2;
   --sidebar-primary-foreground: #ffffff;
@@ -133,11 +133,11 @@
    Thème sombre (par défaut)
 ------------------------------------------------------------------- */
 .dark {
-  --background: #0b1120;
-  --foreground: #e2e8f0;
-  --card: rgb(255 255 255 / 0.05);
+  --background: #0e1015;
+  --foreground: #e5e7eb;
+  --card: #16191f;
   --card-foreground: #f1f5f9;
-  --popover: rgb(17 24 39 / 0.92);
+  --popover: #1b1f26;
   --popover-foreground: #f1f5f9;
   --primary: #22d3ee;
   --primary-foreground: #0b1120;
@@ -148,7 +148,7 @@
   --accent: rgb(255 255 255 / 0.08);
   --accent-foreground: #f8fafc;
   --destructive: #f43f5e;
-  --border: rgb(255 255 255 / 0.1);
+  --border: rgb(255 255 255 / 0.08);
   --input: rgb(255 255 255 / 0.12);
   --ring: #22d3ee;
 
@@ -169,19 +169,19 @@
   --viz-grid: rgb(255 255 255 / 0.07);
   --viz-axis: #94a3b8;
 
-  --glass-bg: rgb(255 255 255 / 0.05);
-  --glass-bg-strong: rgb(255 255 255 / 0.08);
-  --glass-border: rgb(255 255 255 / 0.1);
-  --glass-highlight: rgb(255 255 255 / 0.1);
-  --glass-shadow: 0 8px 32px -8px rgb(0 0 0 / 0.5);
+  --glass-bg: #16191f;
+  --glass-bg-strong: #1b1f26;
+  --glass-border: rgb(255 255 255 / 0.07);
+  --glass-highlight: transparent;
+  --glass-shadow: none;
 
-  --bg-from: #0b1120;
-  --bg-to: #1e1b4b;
+  --bg-from: #0e1015;
+  --bg-to: #0e1015;
   --blob-1: rgb(34 211 238 / 0.2);
   --blob-2: rgb(139 92 246 / 0.28);
   --blob-3: rgb(245 158 11 / 0.1);
 
-  --sidebar: rgb(255 255 255 / 0.04);
+  --sidebar: #16191f;
   --sidebar-foreground: #e2e8f0;
   --sidebar-primary: #22d3ee;
   --sidebar-primary-foreground: #0b1120;
@@ -218,8 +218,6 @@
   background: var(--glass-bg);
   border: 1px solid var(--glass-border);
   box-shadow: var(--glass-shadow);
-  backdrop-filter: blur(24px) saturate(140%);
-  -webkit-backdrop-filter: blur(24px) saturate(140%);
 }
 
 @utility glass-strong {
@@ -227,8 +225,6 @@
   background: var(--glass-bg-strong);
   border: 1px solid var(--glass-border);
   box-shadow: var(--glass-shadow);
-  backdrop-filter: blur(28px) saturate(150%);
-  -webkit-backdrop-filter: blur(28px) saturate(150%);
 }
 
 /* Reflet en haut des cartes : dégradé blanc 10 % → 0 % */
@@ -244,10 +240,7 @@
 }
 
 @utility text-gradient {
-  background-image: linear-gradient(135deg, var(--transport), var(--violet));
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
+  color: inherit;
 }
 
 /* ------------------------------------------------------------------
