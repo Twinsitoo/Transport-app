@@ -9,7 +9,7 @@ import { GlassCard } from "@/components/glass";
 import { Button } from "@/components/ui/button";
 import { addTicket } from "@/lib/trips/actions";
 import { applyFilter, detectQuad, outputSize, warp, type Pt, type ScanFilter } from "@/lib/trips/scan";
-import { uploadFile } from "@/lib/upload";
+import { decodeImage, looksLikeImage, uploadFile } from "@/lib/upload";
 import { cn } from "@/lib/utils";
 import { TicketFields, emptyTicketValues, ticketError, ticketInput, type TicketValues } from "./ticket-fields";
 
@@ -88,22 +88,25 @@ export function TicketScanner({
   };
 
   const onFile = async (file: File | undefined) => {
+    // Permet de reprendre la même photo après une erreur.
+    if (cameraInput.current) cameraInput.current.value = "";
+    if (fileInput.current) fileInput.current.value = "";
     if (!file) return;
-    if (!file.type.startsWith("image/")) {
+    if (!looksLikeImage(file)) {
       setError("Choisissez une photo du ticket.");
       return;
     }
     setBusy(true);
     setError(null);
     try {
-      const bmp = await createImageBitmap(file);
-      const k = Math.min(1, MAX_SOURCE / Math.max(bmp.width, bmp.height));
+      const pic = await decodeImage(file);
+      const k = Math.min(1, MAX_SOURCE / Math.max(pic.width, pic.height));
       const c = document.createElement("canvas");
-      c.width = Math.round(bmp.width * k);
-      c.height = Math.round(bmp.height * k);
+      c.width = Math.round(pic.width * k);
+      c.height = Math.round(pic.height * k);
       const ctx = c.getContext("2d", { willReadFrequently: true })!;
-      ctx.drawImage(bmp, 0, 0, c.width, c.height);
-      bmp.close();
+      ctx.drawImage(pic.img, 0, 0, c.width, c.height);
+      pic.close();
       source.current = ctx.getImageData(0, 0, c.width, c.height);
       // Détection sur une version réduite.
       const s = document.createElement("canvas");
@@ -116,8 +119,8 @@ export function TicketScanner({
       setDims({ w: c.width, h: c.height });
       setPreview(c.toDataURL("image/jpeg", 0.8));
       setStep("crop");
-    } catch {
-      setError("Impossible de lire cette image.");
+    } catch (e) {
+      setError(e instanceof Error && e.message ? e.message : "Impossible de lire cette image.");
     } finally {
       setBusy(false);
     }
@@ -201,7 +204,8 @@ export function TicketScanner({
           toast.success("Ticket ajouté au trajet.");
           router.push(back);
         }
-      } catch {
+      } catch (e) {
+        console.error("Envoi du ticket", e);
         setError("L'envoi du scan a échoué. Vérifiez la connexion et réessayez.");
       }
     });
