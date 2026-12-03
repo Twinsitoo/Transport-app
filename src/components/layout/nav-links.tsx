@@ -51,27 +51,21 @@ export function NavLinks({
                     className={cn(
                       "group relative flex h-10 items-center gap-3 rounded-xl px-3 text-sm font-medium transition-colors",
                       collapsible && "sidebar-collapsed:justify-center sidebar-collapsed:px-0",
-                      active ? "text-foreground" : "text-muted-foreground hover:bg-sidebar-accent hover:text-foreground",
+                      active ? "font-semibold text-primary-foreground" : "text-muted-foreground hover:bg-sidebar-accent hover:text-foreground",
                     )}
                   >
                     {active && (
                       <motion.span
                         layoutId={layoutId}
                         transition={{ type: "spring", stiffness: 420, damping: 34 }}
-                        className="absolute inset-0 rounded-xl bg-sidebar-accent ring-1 ring-border"
+                        className="chamfer-sm absolute inset-0 rounded-lg bg-primary"
                       >
-                        <span
-                          className={cn(
-                            "absolute top-1.5 bottom-1.5 left-0 w-[3px]",
-                            item.accent === "vo" ? "bg-vo" : "bg-ares",
-                          )}
-                        />
                       </motion.span>
                     )}
                     <Icon
                       className={cn(
                         "relative size-[18px] shrink-0 transition-colors",
-                        active && (item.accent === "vo" ? "text-vo" : "text-transport"),
+                        active && "text-primary-foreground",
                       )}
                     />
                     <span className={cn("relative truncate", collapsible && "sidebar-collapsed:hidden")}>

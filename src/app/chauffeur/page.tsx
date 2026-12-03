@@ -33,10 +33,11 @@ export default async function DriverHome({ searchParams }: { searchParams: Promi
     <div className="mx-auto flex min-h-dvh max-w-md flex-col px-4 pt-3 pb-10">
       <DriverHeader user={ctx.user} title="Mes trajets" />
 
-      <div className="mt-5 px-1">
-        <p className="text-sm text-muted-foreground">{dayLabel(today, true)}</p>
-        <h1 className="text-2xl font-semibold tracking-tight">Bonjour {firstName}</h1>
-        <p className="mt-1 text-sm text-muted-foreground">
+      <div className="block-ares chamfer relative mt-4 overflow-hidden rounded-2xl px-4 py-4">
+        <span aria-hidden className="stripes-ares absolute inset-y-0 right-0 w-1/3" />
+        <p className="relative text-sm text-white/85">{dayLabel(today, true)}</p>
+        <h1 className="relative text-2xl font-bold tracking-tight">Bonjour {firstName}</h1>
+        <p className="relative mt-1 text-sm text-white/85">
           {todayTrips.length === 0
             ? "Aucun trajet noté aujourd'hui."
             : `${todayTrips.length} trajet${todayTrips.length > 1 ? "s" : ""} noté${todayTrips.length > 1 ? "s" : ""} aujourd'hui.`}

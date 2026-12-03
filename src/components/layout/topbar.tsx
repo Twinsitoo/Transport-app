@@ -10,7 +10,7 @@ import { UserMenu, type CurrentUser } from "./user-menu";
 export function Topbar({ user, role, demo = false }: { user: CurrentUser; role: Role; demo?: boolean }) {
   return (
     <header className="sticky top-0 z-30 px-3 pt-3 md:pl-0">
-      <div className="glass flex h-14 items-center gap-2 rounded-2xl px-2 sm:px-3">
+      <div className="glass flex h-14 items-center gap-2 rounded-2xl border-b-2 border-b-primary px-2 sm:px-3">
         <MobileNav role={role} />
         <BrandMark className="h-8 w-11 md:hidden" />
 

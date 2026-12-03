@@ -115,19 +115,19 @@ function Days({ trips, base }: { trips: TripRow[]; base: string }) {
 export function MonthTotal({ trips, month, label }: { trips: TripRow[]; month: string; label?: string }) {
   const tickets = trips.reduce((n, t) => n + t.tickets.length, 0);
   return (
-    <div className="relative overflow-hidden rounded-xl border border-primary/40 bg-card p-4 pl-5">
-      <span aria-hidden className="absolute inset-y-0 left-0 w-1 bg-ares" />
-      <div className="flex flex-wrap items-end justify-between gap-3">
+    <div className="block-ares chamfer relative overflow-hidden rounded-xl p-4 pl-5">
+      <span aria-hidden className="stripes-ares absolute inset-y-0 right-0 w-2/5" />
+      <div className="relative flex flex-wrap items-end justify-between gap-3">
         <div>
           <p className="text-sm font-semibold">
             Total du mois{label ? ` · ${label}` : ""} · {monthLabel(month)}
           </p>
-          <p className="mt-0.5 text-xs text-muted-foreground">
+          <p className="mt-0.5 text-xs text-white/85">
             {trips.length} trajet{trips.length > 1 ? "s" : ""} · {tickets} ticket{tickets > 1 ? "s" : ""} ·{" "}
             {liters(sum(trips.map((t) => t.liters_total)))}
           </p>
         </div>
-        <p className="text-ares text-3xl font-semibold tracking-tight tabular-nums">{euro(sum(trips.map((t) => t.total)))}</p>
+        <p className="text-3xl font-bold tracking-tight tabular-nums">{euro(sum(trips.map((t) => t.total)))}</p>
       </div>
     </div>
   );

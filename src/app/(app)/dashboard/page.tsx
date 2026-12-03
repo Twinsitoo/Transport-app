@@ -29,11 +29,12 @@ async function Dashboard() {
 
   return (
     <div className="mx-auto max-w-6xl">
-      <div className="mb-8">
-        <p className="font-brand text-[10px] tracking-[0.2em] text-muted-foreground uppercase">Carburant · {monthLabel(month)}</p>
-        <div className="mt-1 flex flex-wrap items-baseline gap-x-3">
-          <h1 className="text-4xl font-semibold tracking-tight tabular-nums">{euro(total)}</h1>
-          <p className="text-sm text-muted-foreground">
+      <div className="block-ares chamfer relative mb-6 overflow-hidden rounded-xl px-6 py-5">
+        <span aria-hidden className="stripes-ares absolute inset-y-0 right-0 w-1/3" />
+        <p className="relative font-brand text-[10px] tracking-[0.2em] text-white/85 uppercase">Carburant · {monthLabel(month)}</p>
+        <div className="relative mt-1 flex flex-wrap items-baseline gap-x-3">
+          <h1 className="text-5xl font-bold tracking-tight tabular-nums">{euro(total)}</h1>
+          <p className="text-sm text-white/85">
             de carburant ce mois-ci
             {diff !== null && (
               <span className="ml-2">
@@ -54,7 +55,7 @@ async function Dashboard() {
           const toCheck = list.flatMap((t) => t.tickets).filter((x) => x.ocr_amount !== null && Math.abs(x.ocr_amount - x.amount_ttc) > 0.01).length;
           const dTotal = sum(list.map((t) => t.total));
           return (
-            <section key={d.id} className="flex flex-col overflow-hidden rounded-xl border bg-card" style={{ borderTop: `3px solid ${d.color}` }}>
+            <section key={d.id} className="chamfer flex flex-col overflow-hidden rounded-xl border bg-card" style={{ borderTop: `3px solid ${d.color}` }}>
               <Link href={`/trajets?conducteur=${d.id}`} className="group flex items-center gap-3 p-4 hover:bg-accent/40">
                 <DriverAvatar name={d.name} color={d.color} />
                 <div className="min-w-0 flex-1">

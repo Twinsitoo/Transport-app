@@ -10,7 +10,7 @@ import { isDemoMode } from "@/lib/demo/store";
 /** En-tête collant de l'espace chauffeur (mobile). */
 export function DriverHeader({ user, title, back }: { user: SessionUser; title: string; back?: string }) {
   return (
-    <header className="glass sticky top-3 z-30 flex h-14 items-center gap-2 rounded-2xl px-2.5">
+    <header className="glass sticky top-3 z-30 flex h-14 items-center gap-2 rounded-2xl border-b-2 border-b-primary px-2.5">
       {back ? (
         <Link
           href={back}
