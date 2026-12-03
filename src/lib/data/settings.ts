@@ -224,6 +224,60 @@ export async function setUserActiveRecord(userId: string, active: boolean) {
   await admin.auth.admin.updateUserById(userId, { ban_duration: active ? "none" : "876000h" });
 }
 
+/** Renomme un utilisateur (profil, compte et fiche conducteur liée). */
+export async function renameUserRecord(userId: string, fullName: string) {
+  const me = await requireRole([]);
+  const [first, ...rest] = fullName.split(" ");
+  if (isDemoMode) {
+    await mutateDemo((ds) => {
+      const p = ds.profiles.find((x) => x.id === userId);
+      if (!p) throw new Error("Utilisateur introuvable.");
+      p.full_name = fullName;
+      const d = ds.drivers.find((x) => x.profile_id === userId);
+      if (d) Object.assign(d, { first_name: first, last_name: rest.join(" "), full_name: fullName });
+    });
+    return;
+  }
+  const admin = createAdminClient();
+  const { data, error } = await admin
+    .from("profiles")
+    .update({ full_name: fullName })
+    .eq("id", userId)
+    .eq("company_id", me.companyId)
+    .select("id")
+    .maybeSingle();
+  if (error) throw new Error(error.message);
+  if (!data) throw new Error("Utilisateur introuvable.");
+  await admin.auth.admin.updateUserById(userId, { user_metadata: { full_name: fullName } });
+  await admin.from("drivers").update({ first_name: first, last_name: rest.join(" ") }).eq("profile_id", userId).eq("company_id", me.companyId);
+}
+
+/**
+ * Supprime définitivement un compte. Sa fiche conducteur est retirée si elle n'a
+ * aucun trajet ; sinon elle est gardée (sans compte) pour conserver l'historique.
+ */
+export async function deleteUserRecord(userId: string) {
+  const me = await requireRole([]);
+  if (userId === me.id) throw new Error("Vous ne pouvez pas supprimer votre propre compte.");
+  await assertNotLastAdmin(userId, null, false);
+  if (isDemoMode) {
+    await mutateDemo((ds) => {
+      ds.profiles = ds.profiles.filter((p) => p.id !== userId);
+      const d = ds.drivers.find((x) => x.profile_id === userId);
+      if (!d) return;
+      if (ds.trips.some((t) => t.driver_id === d.id)) d.profile_id = null;
+      else ds.drivers = ds.drivers.filter((x) => x.id !== d.id);
+    });
+    return;
+  }
+  const admin = createAdminClient();
+  const { data: driver } = await admin.from("drivers").select("id").eq("profile_id", userId).eq("company_id", me.companyId).maybeSingle();
+  const { error } = await admin.auth.admin.deleteUser(userId);
+  if (error) throw new Error(error.message);
+  // Fiche avec trajets : la base refuse sa suppression (on delete restrict), elle reste.
+  if (driver) await admin.from("drivers").delete().eq("id", driver.id);
+}
+
 export async function linkDriverRecord(userId: string, driverId: string | null) {
   const me = await requireRole([]);
   if (isDemoMode) {

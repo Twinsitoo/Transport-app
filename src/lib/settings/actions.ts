@@ -5,8 +5,10 @@ import { ROLES, type Role } from "@/lib/auth/roles";
 import { requireRole, requireUser } from "@/lib/auth/session";
 import { patchAutomation } from "@/lib/data/automations";
 import {
+  deleteUserRecord,
   inviteUserRecord,
   linkDriverRecord,
+  renameUserRecord,
   setUserActiveRecord,
   setUserRoleRecord,
   updateCompanyRecord,
@@ -185,6 +187,28 @@ export async function changeUserRole(userId: string, role: Role): Promise<Action
 export async function changeUserActive(userId: string, active: boolean): Promise<ActionResult> {
   try {
     await setUserActiveRecord(userId, active);
+  } catch (e) {
+    return fail(e);
+  }
+  refresh();
+  return { ok: true };
+}
+
+export async function renameUser(userId: string, fullName: string): Promise<ActionResult> {
+  const name = fullName.trim().replace(/s+/g, " ").slice(0, 120);
+  if (name.length < 2) return { ok: false, error: "Indiquez le nom." };
+  try {
+    await renameUserRecord(userId, name);
+  } catch (e) {
+    return fail(e);
+  }
+  refresh();
+  return { ok: true };
+}
+
+export async function deleteUser(userId: string): Promise<ActionResult> {
+  try {
+    await deleteUserRecord(userId);
   } catch (e) {
     return fail(e);
   }

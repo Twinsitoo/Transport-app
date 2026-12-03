@@ -1,6 +1,6 @@
 "use client";
 
-import { Loader2, Mail, UserPlus } from "lucide-react";
+import { Check, Loader2, Mail, Pencil, Trash2, UserPlus, X } from "lucide-react";
 import { useState, useTransition } from "react";
 import { toast } from "sonner";
 import { Field, inputClass } from "@/components/forms/field";
@@ -8,7 +8,7 @@ import { GlassCard, GlassCardHeader } from "@/components/glass";
 import { Button } from "@/components/ui/button";
 import { ACTIVE_ROLES, ROLE_LABELS, type Role } from "@/lib/auth/roles";
 import type { DriverOption, UserRow } from "@/lib/data/settings";
-import { changeUserActive, changeUserRole, inviteUser, linkDriver } from "@/lib/settings/actions";
+import { changeUserActive, changeUserRole, deleteUser, inviteUser, linkDriver, renameUser } from "@/lib/settings/actions";
 import { cn } from "@/lib/utils";
 
 const ROLE_HINTS: Record<Role, string> = {
@@ -37,6 +37,8 @@ export function UsersPanel({ users, drivers, demo }: { users: UserRow[]; drivers
   const [inviting, startInvite] = useTransition();
   const [busy, startBusy] = useTransition();
   const freeDrivers = drivers.filter((d) => !d.profile_id);
+  /** Utilisateur dont le nom est en cours de modification. */
+  const [editing, setEditing] = useState<{ id: string; name: string } | null>(null);
 
   const run = (fn: () => Promise<{ ok: boolean; error?: string }>, msg: string) =>
     startBusy(async () => {
@@ -53,18 +55,58 @@ export function UsersPanel({ users, drivers, demo }: { users: UserRow[]; drivers
           {users.map((u) => {
             const linkable = u.role === "chauffeur";
             return (
-              <li key={u.id} className={cn("grid gap-3 py-3 lg:grid-cols-[1fr_190px_190px_auto] lg:items-center", !u.is_active && "opacity-60")}>
+              <li key={u.id} className={cn("grid gap-3 py-3 lg:grid-cols-[minmax(11rem,1fr)_150px_170px_auto_auto] lg:items-center", !u.is_active && "opacity-60")}>
                 <div className="flex min-w-0 items-center gap-3">
                   <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-primary text-xs font-bold text-primary-foreground">
                     {initials(u.full_name || u.email)}
                   </span>
-                  <div className="min-w-0">
-                    <p className="truncate text-sm font-medium">
-                      {u.full_name || "—"}
-                      {u.is_self && <span className="ml-1.5 text-xs text-muted-foreground">(vous)</span>}
-                    </p>
-                    <p className="truncate text-xs text-muted-foreground">{u.email}</p>
-                  </div>
+                  {editing?.id === u.id ? (
+                    <form
+                      className="flex min-w-0 flex-1 items-center gap-1.5"
+                      onSubmit={(e) => {
+                        e.preventDefault();
+                        const name = editing.name;
+                        startBusy(async () => {
+                          const res = await renameUser(u.id, name);
+                          if (!res.ok) return void toast.error(res.error);
+                          toast.success("Nom modifié");
+                          setEditing(null);
+                        });
+                      }}
+                    >
+                      <input
+                        autoFocus
+                        aria-label="Nom et prénom"
+                        className={cn(inputClass, "h-9 min-w-0 flex-1")}
+                        value={editing.name}
+                        onChange={(e) => setEditing({ id: u.id, name: e.target.value })}
+                        onKeyDown={(e) => e.key === "Escape" && setEditing(null)}
+                      />
+                      <Button type="submit" size="icon-sm" aria-label="Enregistrer le nom" disabled={busy}>
+                        {busy ? <Loader2 className="animate-spin" /> : <Check />}
+                      </Button>
+                      <Button type="button" variant="ghost" size="icon-sm" aria-label="Annuler" onClick={() => setEditing(null)}>
+                        <X />
+                      </Button>
+                    </form>
+                  ) : (
+                    <div className="min-w-0">
+                      <p className="flex items-center gap-1 text-sm font-medium">
+                        <span className="truncate">{u.full_name || "—"}</span>
+                        {u.is_self && <span className="text-xs text-muted-foreground">(vous)</span>}
+                        <button
+                          type="button"
+                          aria-label={`Modifier le nom de ${u.full_name || u.email}`}
+                          title="Modifier le nom"
+                          className="rounded p-1 text-muted-foreground hover:bg-accent hover:text-foreground"
+                          onClick={() => setEditing({ id: u.id, name: u.full_name })}
+                        >
+                          <Pencil className="size-3.5" />
+                        </button>
+                      </p>
+                      <p className="truncate text-xs text-muted-foreground">{u.email}</p>
+                    </div>
+                  )}
                 </div>
                 <select
                   aria-label={`Rôle de ${u.full_name}`}
@@ -111,6 +153,25 @@ export function UsersPanel({ users, drivers, demo }: { users: UserRow[]; drivers
                   }}
                 >
                   {u.is_active ? "Désactiver" : "Réactiver"}
+                </Button>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  className="rounded-lg text-destructive hover:bg-destructive/10 hover:text-destructive"
+                  disabled={busy || u.is_self}
+                  title={u.is_self ? "Vous ne pouvez pas supprimer votre propre compte" : "Supprimer le compte"}
+                  onClick={() => {
+                    const who = u.full_name || u.email;
+                    if (
+                      !window.confirm(
+                        `Supprimer définitivement le compte de ${who} ? La personne ne pourra plus se connecter. Ses trajets et tickets déjà enregistrés sont conservés. Cette action est irréversible.`,
+                      )
+                    )
+                      return;
+                    run(() => deleteUser(u.id), `Compte de ${who} supprimé`);
+                  }}
+                >
+                  <Trash2 /> <span className="lg:sr-only">Supprimer</span>
                 </Button>
               </li>
             );
