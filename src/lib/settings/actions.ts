@@ -142,13 +142,22 @@ export async function saveWebhookUrls(entries: { id: string; url: string }[]): P
 // Utilisateurs
 // ---------------------------------------------------------------------------
 
-export async function inviteUser(input: { email: string; fullName: string; role: Role; driverId: string | null }): Promise<ActionResult> {
+export async function inviteUser(input: {
+  email: string;
+  fullName: string;
+  role: Role;
+  driverId: string | null;
+  password?: string;
+}): Promise<ActionResult> {
   await requireRole([]);
   if (!EMAIL_RE.test(input.email.trim())) return { ok: false, error: "Email invalide." };
   if (input.fullName.trim().length < 2) return { ok: false, error: "Indiquez le nom." };
   if (!ROLES.includes(input.role)) return { ok: false, error: "Rôle inconnu." };
+  const password = input.password?.trim() ? input.password : null;
+  if (password && password.length < 10) return { ok: false, error: "Mot de passe provisoire : 10 caractères minimum." };
   try {
     await inviteUserRecord({
+      password,
       email: input.email.trim().toLowerCase(),
       fullName: input.fullName.trim(),
       role: input.role,

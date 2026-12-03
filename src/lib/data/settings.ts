@@ -103,7 +103,7 @@ export const listUsers = cache(async (): Promise<{ users: UserRow[]; drivers: Dr
  */
 const DRIVER_COLORS = ["#f5a524", "#7f8a99", "#e04810", "#c2410c", "#a8a29e", "#d97706"];
 
-export async function inviteUserRecord(input: { email: string; fullName: string; role: Role; driverId: string | null }) {
+export async function inviteUserRecord(input: { email: string; fullName: string; role: Role; driverId: string | null; password?: string | null }) {
   const me = await requireRole([]);
   if (isDemoMode) {
     await mutateDemo((ds) => {
@@ -135,11 +135,25 @@ export async function inviteUserRecord(input: { email: string; fullName: string;
     return;
   }
   const admin = createAdminClient();
-  const { data, error } = await admin.auth.admin.inviteUserByEmail(input.email, {
-    data: { full_name: input.fullName },
-    redirectTo: `${process.env.NEXT_PUBLIC_APP_URL ?? ""}/auth/confirm?next=/mot-de-passe`,
-  });
-  if (error) throw new Error(error.message.includes("already") ? "Un utilisateur existe déjà avec cet email." : error.message);
+  // Avec mot de passe provisoire : compte créé directement, sans email (évite la limite d'envoi de Supabase).
+  const { data, error } = input.password
+    ? await admin.auth.admin.createUser({
+        email: input.email,
+        password: input.password,
+        email_confirm: true,
+        user_metadata: { full_name: input.fullName },
+      })
+    : await admin.auth.admin.inviteUserByEmail(input.email, {
+        data: { full_name: input.fullName },
+        redirectTo: `${process.env.NEXT_PUBLIC_APP_URL ?? ""}/auth/confirm?next=/mot-de-passe`,
+      });
+  if (error) {
+    if (/already|registered|exists/i.test(error.message)) throw new Error("Un utilisateur existe déjà avec cet email.");
+    if (/rate limit/i.test(error.message))
+      throw new Error("Trop d'emails envoyés récemment. Renseignez un mot de passe provisoire pour créer le compte sans email.");
+    throw new Error(error.message);
+  }
+  if (!data.user) throw new Error("Création du compte impossible.");
   const id = data.user.id;
   // Le trigger handle_new_user a créé le profil : on fixe l'entreprise et le rôle
   await admin.auth.admin.updateUserById(id, { app_metadata: { role: input.role, company_id: me.companyId } });

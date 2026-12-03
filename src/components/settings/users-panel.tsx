@@ -33,6 +33,7 @@ export function UsersPanel({ users, drivers, demo }: { users: UserRow[]; drivers
   const [name, setName] = useState("");
   const [role, setRole] = useState<Role>("chauffeur");
   const [driverId, setDriverId] = useState("");
+  const [password, setPassword] = useState("");
   const [inviting, startInvite] = useTransition();
   const [busy, startBusy] = useTransition();
   const freeDrivers = drivers.filter((d) => !d.profile_id);
@@ -124,9 +125,10 @@ export function UsersPanel({ users, drivers, demo }: { users: UserRow[]; drivers
           onSubmit={(e) => {
             e.preventDefault();
             startInvite(async () => {
-              const res = await inviteUser({ email, fullName: name, role, driverId: driverId || null });
+              const res = await inviteUser({ email, fullName: name, role, driverId: driverId || null, password });
               if (!res.ok) return void toast.error(res.error);
-              toast.success(demo ? "Utilisateur ajouté" : `Invitation envoyée à ${email}`);
+              toast.success(demo ? "Utilisateur ajouté" : password ? `Compte créé pour ${email}` : `Invitation envoyée à ${email}`);
+              setPassword("");
               setEmail("");
               setName("");
               setDriverId("");
@@ -161,9 +163,27 @@ export function UsersPanel({ users, drivers, demo }: { users: UserRow[]; drivers
               </select>
             </Field>
           )}
+          {!demo && (
+            <Field label="Mot de passe provisoire" hint="facultatif">
+              <input
+                type="text"
+                autoComplete="new-password"
+                className={inputClass}
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                placeholder="Laisser vide pour envoyer un email"
+                minLength={10}
+              />
+            </Field>
+          )}
+          {!demo && password && (
+            <p className="text-xs text-muted-foreground">
+              Aucun email n&apos;est envoyé : transmettez ce mot de passe à la personne. Elle pourra le changer ensuite.
+            </p>
+          )}
           <Button type="submit" disabled={inviting} className="h-10 w-full rounded-xl">
-            {inviting ? <Loader2 className="animate-spin" /> : demo ? <UserPlus /> : <Mail />}
-            {demo ? "Ajouter" : "Envoyer l'invitation"}
+            {inviting ? <Loader2 className="animate-spin" /> : demo || password ? <UserPlus /> : <Mail />}
+            {demo ? "Ajouter" : password ? "Créer le compte" : "Envoyer l'invitation"}
           </Button>
         </form>
       </GlassCard>
